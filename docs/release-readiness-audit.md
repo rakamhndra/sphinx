@@ -40,8 +40,8 @@ repository owner or an authenticated CI run). The final sign-off list is in
 | Signing environment protection                 | **Active — gate proven**        | `release-signing` now has `required_reviewers` (`Raka-Mahendra`, self-review allowed) plus the `sphinx/main` + `v*` policy; Run B waited ~38 min in `waiting` before approval (B5 resolved)                                                                               |
 | Environment-only secret isolation              | **Verified (Smoke Run B)**      | With the repository secret gone, Run B still signed and verified (`ok: true`, key ID `96C5E41CD0651543`), so the environment secret alone is sufficient (B1 resolved)                                                                                                     |
 | CI-built signed release                        | **Verified (non-publishing)**   | The smoke runs produced CI-built, CI-signed installers that verify against the committed public key; no _published_ release has ever used CI                                                                                                                              |
-| Clean-machine install / SmartScreen / SAC      | **Not run**                     | Requires a fresh Windows 10/11 VM or sandbox                                                                                                                                                                                                                              |
-| `0.1.0 → next` updater end to end (issue #2)   | **Not run**                     | Requires a second published release                                                                                                                                                                                                                                       |
+| Clean-machine install / SmartScreen / SAC      | **BLOCKED (Phase 4)**           | No disposable Windows VM/Sandbox and no admin rights on the only host; the host already has Sphinx user data. See `docs/testing/clean-machine-installation.md`                                                                                                            |
+| `0.1.0 → next` updater end to end (issue #2)   | **BLOCKED (Phase 4)**           | No disposable machine **and** no non-publishing update channel; the only CI candidate is also version `0.1.0`. Live channel + verifier negative tests verified. See `docs/testing/updater-e2e.md`                                                                         |
 | Authenticode signing                           | **Not configured**              | No certificate; installer is unsigned by design                                                                                                                                                                                                                           |
 
 **Bottom line:** protected, environment-only signing is now proven. Smoke Run B
@@ -509,3 +509,64 @@ Protected, environment-only signing is **proven** (steps 1, 3, 4). What remains
 is release and product validation (steps 5–7) plus branch protection (step 8).
 Until those are done the pipeline is **not a validated release candidate**,
 regardless of how green the signing smoke is.
+
+---
+
+## 8. Phase 4 — release-candidate validation attempt (29 November 2026)
+
+Phase 4 audited the release path again and tried to reach the two remaining
+product gates. The audit and the live-channel checks passed; the install/upgrade
+gates are **BLOCKED** for lack of a disposable Windows machine.
+
+### 8.1 Re-verified live (not inherited from Phase 3)
+
+| Check                                  | Result                                                                                                                                    |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `release-signing` protection           | `required_reviewers` (`Raka-Mahendra`, rule `74346483`, `prevent_self_review: false`) **plus** `branch_policy`; `can_admins_bypass: true` |
+| Environment secret scope               | only `TAURI_SIGNING_PRIVATE_KEY` (created 10:26:21Z); repository secrets are only `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`             |
+| Smoke Run B                            | run `46140835609` `success`, deployment `8128805177` went `waiting` 11:38:35Z → `queued` 12:16:45Z → `success` 12:32:23Z                  |
+| `sphinx/main` protection               | **none** — 404 "Branch not protected", `rulesets: []`                                                                                     |
+| `releases/latest/download/latest.json` | resolves to `v0.1.0`, version `0.1.0`, valid manifest                                                                                     |
+| Published `v0.1.0` installer           | 63,244,484 B, SHA-256 `380b4706…b751`, matches `SHA256SUMS`, signature `ok`, key ID `96C5E41CD0651543`, bundles `node.exe` v24.22.1       |
+
+### 8.2 Pipeline audit results
+
+- The release path is: `v*` tag → `build` (environment-gated, `contents: read`,
+  signs) → `draft` (draft release, `contents: write`) → `publish`
+  (`make_latest: true`). A non-tag push cannot publish; the workflow has no
+  `workflow_dispatch`.
+- Version sources (`package.json`, `Cargo.toml`, `tauri.conf.json`) are enforced
+  against the tag by `scripts/bump-version.mjs --check`.
+- `latest.json` is generated from the final renamed installer, so the SHA-256 and
+  signature references are computed from the shipped bytes.
+- **Not bit-reproducible:** Smoke Runs A and B built the same commit, yet
+  `sphinx-launcher.exe` differs (`81dd5453…` vs `b8e9cab8…`) while every bundled
+  asset (`node.exe`, sidecar, DLL, ludusavi, icons) is byte-identical. The trust
+  anchor is the signature, not hash equality between runs.
+- **Smoke ≠ release binary:** the smoke workflow does not pass
+  `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, which are baked in via `option_env!`;
+  cloud saves are compiled out of every smoke artifact. A release candidate must
+  come from the release workflow.
+- **No candidate newer than 0.1.0:** the smoke workflow derives the version from
+  `package.json`, so its artifact is `0.1.0` and cannot serve as an update target.
+- **No staging channel:** the endpoint is hard-coded to
+  `releases/latest/download/latest.json`; a real E2E needs a version bump plus
+  either a test build with an overridden endpoint or a new non-publishing channel.
+- Minor: `lint.yml` / `text-integrity.yml` use unpinned action tags while the
+  signing workflows are SHA-pinned; `text-integrity.yml` has no explicit
+  `permissions:` block.
+
+### 8.3 Outcome
+
+| Gate                                 | Status                        | Reason                                                |
+| ------------------------------------ | ----------------------------- | ----------------------------------------------------- |
+| Candidate build (CI, non-publishing) | **VERIFIED**                  | Smoke Run B artifact, independently re-verified       |
+| Candidate **newer than baseline**    | **BLOCKED**                   | No version bump / non-publishing channel              |
+| Clean-machine install                | **BLOCKED**                   | No VM/Sandbox, no admin, host has existing app data   |
+| App startup / sidecar / uninstall    | **BLOCKED**                   | Depends on the clean install                          |
+| Updater E2E (`0.1.0 → next`)         | **BLOCKED**                   | Depends on the two rows above                         |
+| Updater detection + rejection logic  | **VERIFIED (verifier level)** | Live manifest + tampered/mismatched fixtures rejected |
+| Data preservation                    | **NOT TESTED**                | No upgrade executed                                   |
+
+See `docs/testing/clean-machine-installation.md` and
+`docs/testing/updater-e2e.md` for the environment inventory and the exact runbook.

@@ -145,7 +145,21 @@ this build.
   (Node 24). The inputs and draft/finalize code paths used here are unchanged,
   but a live publish remains unvalidated until an authorized release.
 - The `0.1.0 → next` update path has never run (issue #2). The code path is
-  verified offline in `docs/updater-verification.md`.
+  verified offline in `docs/updater-verification.md`. **Phase 4** verified the
+  live channel (`releases/latest` → `v0.1.0`, signature valid, `SHA256SUMS`
+  match) and that tampered/mismatched fixtures are rejected by the verifier, but
+  the real upgrade is **BLOCKED**: no disposable Windows machine and no
+  non-publishing channel for a newer candidate (`docs/testing/updater-e2e.md`).
+- The **clean-machine install** test is **BLOCKED** (Phase 4): no VM/Sandbox, no
+  admin rights, and the only host already has Sphinx user data. No install or
+  uninstall was performed (`docs/testing/clean-machine-installation.md`).
+- Builds are not bit-reproducible: two CI runs of the same commit produced
+  different `sphinx-launcher.exe` hashes (all other bundled files identical).
+  Integrity rests on the minisign signature, not run-to-run hash equality.
+- The smoke artifact is **not** a release candidate: it is compiled without
+  `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (cloud saves disabled) and its version
+  is `0.1.0`, so it cannot be an update target. Only the release workflow produces
+  a complete binary.
 - `yarn test` without a filter hangs on the Epic suites on Windows. CI runs the
   full suite on `ubuntu-latest` and the Windows-safe subset plus the sidecar
   suites on `windows-latest`; locally use `yarn test:crash` and

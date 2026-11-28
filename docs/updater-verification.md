@@ -123,3 +123,31 @@ The build itself no longer needs a developer `.env`: `scripts/build-sidecar.mjs`
 defines every `MAIN_VITE_*` key the sources read and defaults it to `""` (see
 `docs/release.md` §2). Before that fix a clean build produced a sidecar with no
 IPC handlers at all, which would have made the update silently useless.
+
+## Phase 4 (29 November 2026): live channel and rejection tests
+
+Phase 4 added evidence that does not depend on a second release:
+
+| Check                                             | Result                                                              |
+| ------------------------------------------------- | ------------------------------------------------------------------- |
+| `releases/latest/download/latest.json`            | HTTP 200, version `0.1.0`, correct artifact URL                     |
+| Published installer                               | 63,244,484 B, SHA-256 `380b4706…b751`, matches release `SHA256SUMS` |
+| Signature of the published installer              | `ok: true`, key ID `96C5E41CD0651543`                               |
+| Tampered installer (one byte)                     | rejected (`signature_ok: false`)                                    |
+| Valid signature from a different build (same key) | rejected (`signature_matches_file: false`)                          |
+| Manifest version mismatch                         | rejected (`version_ok: false`)                                      |
+| Manifest URL basename mismatch                    | rejected (`url_basename_matches: false`)                            |
+| Wrong expected key ID                             | rejected                                                            |
+| Malformed signature text                          | rejected at parse time                                              |
+
+These are **verifier-level** tests of the same algorithm `tauri-plugin-updater`
+2.14.1 uses. They are not a substitute for the app-level E2E: detection,
+download, install, restart and data preservation were **not** executed because
+there is no disposable Windows machine and no non-publishing update channel. The
+only candidate artifact is also version `0.1.0`, so it cannot be an update target.
+
+Implementation details confirmed in code: the sidecar calls `updater.check` and
+then immediately `updater.download`; the user only triggers `install`; the
+`on_before_exit` hook stops the sidecar with a 12 s budget before the NSIS
+installer runs; and **no rollback mechanism exists**. The full plan and runbook are
+in `docs/testing/updater-e2e.md`. Issue #2 stays open.

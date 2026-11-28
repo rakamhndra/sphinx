@@ -1209,3 +1209,68 @@ sumber kunci selama run adalah secret environment.
   publish, `make_latest`, aksi v3), uji instalasi mesin bersih, updater
   `0.1.0 → next` (Issue #2), proteksi branch `sphinx/main`, dan
   `can_admins_bypass: true` pada environment.
+
+## Fase 4 — validasi release candidate & updater E2E (29 November 2026)
+
+Fase 4 bertujuan membuktikan siklus distribusi dan pembaruan. Audit pipeline dan
+verifikasi kanal produksi berhasil, tetapi dua gerbang produk **terblokir** karena
+tidak ada mesin Windows yang dapat dibuang (disposable) dan tidak ada kanal update
+non-publikasi. Tidak ada release, tag, atau instalasi yang dijalankan.
+
+### Yang diverifikasi ulang secara langsung
+
+| Pemeriksaan                   | Hasil                                                                                                 |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Proteksi `release-signing`    | `required_reviewers` (`Raka-Mahendra`, rule `74346483`) + `branch_policy`; bypass admin `true`        |
+| Secret environment            | hanya `TAURI_SIGNING_PRIVATE_KEY`; repository hanya `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`         |
+| Smoke Run B `46140835609`     | `success`; deployment `8128805177` `waiting` 11:38:35Z → `queued` 12:16:45Z → `success` 12:32:23Z     |
+| `sphinx/main` protected?      | **Tidak** — 404, `rulesets: []`                                                                       |
+| `releases/latest/latest.json` | HTTP 200, versi `0.1.0`, URL artefak benar                                                            |
+| Installer `v0.1.0` publik     | 63.244.484 B, SHA-256 `380b4706…b751`, cocok `SHA256SUMS`, signature valid, key ID `96C5E41CD0651543` |
+
+### Temuan pipeline
+
+1. **Build tidak bit-reproducible.** Run A dan B membangun commit yang sama, tetapi
+   hash `sphinx-launcher.exe` berbeda; seluruh aset lain (`node.exe`, sidecar, DLL,
+   ludusavi, ikon) identik byte-per-byte. Integritas harus bersandar pada signature
+   dan versi, bukan kesamaan hash antar-run.
+2. **Artefak smoke bukan release candidate.** Smoke workflow tidak mengoper
+   `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, yang ditanam lewat `option_env!`,
+   sehingga cloud save mati. Hanya workflow rilis yang menghasilkan binary lengkap.
+3. **Tidak ada kandidat lebih baru dari `0.1.0`.** Versi smoke diambil dari
+   `package.json`, jadi artefaknya `0.1.0` dan tidak bisa menjadi target update.
+   Endpoint updater juga hard-coded ke `releases/latest`, tanpa override runtime.
+4. Minor: `lint.yml`/`text-integrity.yml` memakai tag action yang tidak di-pin
+   (signing workflow sudah di-pin SHA), dan `text-integrity.yml` tanpa blok
+   `permissions:` eksplisit.
+
+### Negatif test (level verifier, bukan aplikasi)
+
+Artefak kandidat CI diuji dengan `scripts/verify-updater-signature.mjs`:
+
+| Skenario                                   | Hasil                                     |
+| ------------------------------------------ | ----------------------------------------- |
+| Installer diubah satu byte                 | ditolak (`signature_ok: false`)           |
+| Signature valid dari build lain (key sama) | ditolak (`signature_matches_file: false`) |
+| Versi manifest tidak cocok                 | ditolak (`version_ok: false`)             |
+| Basename URL manifest salah                | ditolak (`url_basename_matches: false`)   |
+| Key ID yang diharapkan salah               | ditolak                                   |
+| Teks signature rusak                       | ditolak saat parsing                      |
+
+Ini membuktikan algoritme penolakan, **bukan** jalur aplikasi. Deteksi, unduh,
+instal, restart, dan preservasi data **belum dijalankan**.
+
+### Blocker
+
+| Blocker                      | Dampak                                               | Bukti                                                                                                               | Tindakan yang dibutuhkan                                                 |
+| ---------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Tidak ada VM/Sandbox Windows | Uji instalasi bersih & upgrade tidak bisa dijalankan | Windows 10 Pro 19045 tanpa admin; `WindowsSandbox.exe` tidak ada; tanpa Hyper-V/VirtualBox/VMware; WSL tanpa distro | Sediakan VM/sandbox disposable (Win11 + Win10)                           |
+| Host sudah punya data Sphinx | Host bukan baseline bersih                           | `%APPDATA%\com.sphinxlauncher.app` berisi `hydra-db`, `logs`, dll.                                                  | Jangan pakai host sebagai satu-satunya bukti                             |
+| Tidak ada kanal staging      | Baseline `0.1.0` tidak bisa melihat kandidat         | Endpoint hard-coded; artefak CI juga `0.1.0`                                                                        | Test build dengan override endpoint lokal, atau kanal non-publikasi baru |
+| Belum ada kandidat > `0.1.0` | Update tidak mungkin dideteksi                       | `package.json`/`Cargo.toml`/`tauri.conf.json` = `0.1.0`                                                             | Putuskan versi kandidat (mis. `0.1.1`) dan di mana bump dilakukan        |
+
+### Status
+
+Release pipeline dan signing **terverifikasi**; clean install dan updater E2E
+**BLOCKED**. Issue #2 tetap terbuka. Rincian runbook:
+`docs/testing/clean-machine-installation.md`, `docs/testing/updater-e2e.md`.

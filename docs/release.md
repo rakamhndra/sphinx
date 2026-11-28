@@ -47,8 +47,8 @@ These are different claims and must not be collapsed into "signing works":
 | GitHub Actions can build **and sign**           | **Verified (Runs A + B)**       | [Run 46136034410](https://github.com/Raka-Mahendra/sphinx/actions/runs/46136034410) and gated [Run 46140835609](https://github.com/Raka-Mahendra/sphinx/actions/runs/46140835609) both signed the real installer; both re-verified `ok: true` |
 | The **environment** secret alone can sign       | **Verified (Run B)**            | Repository secret deleted; Run B still signed and verified `ok: true`, key ID `96C5E41CD0651543` (§11)                                                                                                                                        |
 | A production release was built and signed by CI | **Not yet**                     | The only release run failed at `Build the bundle`; the public 0.1.0 bundles `node.exe` 24.22.1, not the CI-pinned 22.21.0                                                                                                                     |
-| A clean machine installs and runs the app       | **Not run**                     | §8                                                                                                                                                                                                                                            |
-| The updater works end to end (`0.1.0 → next`)   | **Not run**                     | Issue #2                                                                                                                                                                                                                                      |
+| A clean machine installs and runs the app       | **BLOCKED (Phase 4)**           | No disposable Windows VM/Sandbox, no admin rights, host already has Sphinx data; see `docs/testing/clean-machine-installation.md`                                                                                                             |
+| The updater works end to end (`0.1.0 → next`)   | **BLOCKED (Phase 4)**           | Live manifest and rejection logic verified; the upgrade needs a newer candidate and a disposable machine; see `docs/testing/updater-e2e.md`                                                                                                   |
 
 > **Verification status.** The workflow's `Require the updater signing key`
 > step checks non-emptiness only. Local signatures prove the key and the
@@ -333,13 +333,20 @@ record each observation separately.
 **Setup:** two clean machines (Windows 10 and Windows 11), no prior install, a
 browser, and a user account that is _not_ an administrator.
 
-1. Download `sphinx-launcher_0.0.1_x64-setup.exe` from the GitHub Releases page.
+1. Download `sphinx-launcher_0.1.0_x64-setup.exe` from the GitHub Releases page.
 2. Run it.
 3. Open the app, confirm it starts, then close it.
-4. Tag `v0.0.2`, let the workflow finish, then run the app from step 2 again.
+4. Publish the candidate release (for example `v0.1.1`), let the workflow finish, then run the app from step 2 again.
 5. Confirm the banner appears, the download completes, and "restart to install"
-   updates the app to 0.0.2.
+   updates the app to the candidate version.
 6. Repeat steps 1–5 on the Windows 10 machine.
+
+> **Phase 4 status: BLOCKED.** As of 29 November 2026 this plan has not been
+> executed: there is no disposable Windows VM/Sandbox on the available host and
+> no non-publishing update channel. The environment inventory, the static
+> verification that _was_ possible, and the exact runbook live in
+> `docs/testing/clean-machine-installation.md` and `docs/testing/updater-e2e.md`.
+> Do not mark these rows complete until the runbook has actually run.
 
 **Record separately** (they are different failure modes and different fixes):
 
@@ -718,3 +725,39 @@ followed here.
   names the environment — a reviewer must read the diff before approving. It also
   adds no passphrase: the key is passwordless, so anyone who can read the secret
   can sign. Protect `sphinx/main` and review workflow changes for that reason.
+
+---
+
+## 13. Phase 4: release-candidate validation attempt (29 November 2026)
+
+Phase 4 re-verified the live channel and re-audited the pipeline, then hit two
+environmental walls. No release was published.
+
+**Verified live:**
+
+- `releases/latest/download/latest.json` resolves to `v0.1.0` (HTTP 200) and
+  declares version `0.1.0` with the expected artifact URL.
+- The published installer is 63,244,484 bytes, SHA-256
+  `380b4706973a4644d8114a4e166e03e985c4a2862116031985a0fd0e1379b751`, matches the
+  release `SHA256SUMS`, and its signature verifies against the committed public
+  key (key ID `96C5E41CD0651543`).
+- The environment still has exactly one secret (`TAURI_SIGNING_PRIVATE_KEY`),
+  the repository has none of that name, and `release-signing` still has the
+  reviewer rule. Smoke Run B is still `success`.
+
+**Pipeline findings:**
+
+1. Builds are **not bit-reproducible**. Runs A and B built the same commit, but
+   `sphinx-launcher.exe` hashes differ; every other bundled file is identical.
+   Treat the minisign signature and version as the trust anchor, not equality of
+   hashes between runs.
+2. The **smoke artifact is not a release candidate**: it is built without
+   `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, so `option_env!` compiles cloud saves
+   out. Only the release workflow produces a functionally complete binary.
+3. The smoke artifact is also **version `0.1.0`**, so it cannot be an update
+   target. There is no non-publishing channel that can serve a newer manifest.
+
+**Blocked gates:** clean-machine install (no VM/Sandbox, no admin rights, host
+already has Sphinx app data) and the `0.1.0 → next` updater E2E (needs a newer
+candidate plus that machine). Details and the runbook:
+`docs/testing/clean-machine-installation.md`, `docs/testing/updater-e2e.md`.
