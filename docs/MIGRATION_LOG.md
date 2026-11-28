@@ -1154,3 +1154,58 @@ membundel v24.22.1. Isi installer CI nyata: `sphinx-launcher.exe`, `node.exe`,
   kosong, tanpa blob base64.
 
 Tidak ada tag, release, aset, atau perubahan nilai secret pada putaran ini.
+
+## Fase 3.1 — gate persetujuan dan isolasi secret environment (28 November 2026)
+
+Fase 3.1 menutup dua hal yang tidak dapat dibuktikan Fase 3: apakah gate reviewer
+benar-benar menahan job, dan apakah secret **environment saja** cukup untuk
+menandatangani. Pemilik menambahkan required reviewer ke `release-signing` dan
+menghapus repository-level `TAURI_SIGNING_PRIVATE_KEY`; agen hanya memicu run,
+**tidak** menyetujui deployment, dan tidak mengubah setting apa pun.
+
+### Perubahan environment (diverifikasi lewat API)
+
+| Pemeriksaan                   | Hasil sebelum Fase 3.1      | Hasil setelah Fase 3.1                                                          |
+| ----------------------------- | --------------------------- | ------------------------------------------------------------------------------- |
+| `required_reviewers`          | Tidak ada                   | Ada — `Raka-Mahendra`, rule `74346483`, `prevent_self_review: false`            |
+| `can_admins_bypass`           | `true`                      | `true` (belum diubah; direkomendasikan dimatikan)                               |
+| Deployment branch policy      | `sphinx/main` + tag `v*`    | Tetap `sphinx/main` + tag `v*`                                                  |
+| Environment secret            | `TAURI_SIGNING_PRIVATE_KEY` | Tetap ada                                                                       |
+| Repository secret (nama sama) | **Masih ada**               | **Dihapus** — repo secrets kini hanya `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` |
+| `sphinx/main` protected?      | Tidak                       | Tetap **tidak** (404 "Branch not protected", tanpa ruleset)                     |
+
+Repository secret dikonfirmasi **hilang sebelum** run dipicu, sehingga satu-satunya
+sumber kunci selama run adalah secret environment.
+
+### Bukti Smoke Run B
+
+| Field            | Nilai                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Run              | `46140835609` — <https://github.com/Raka-Mahendra/sphinx/actions/runs/46140835609>                                |
+| Commit           | `7e911a7b174179930c388970cc73407a79765936` (sama dengan Run A)                                                    |
+| Gate             | Deployment `8128805177`: `waiting` 11:38:35Z → `queued` 12:16:45Z → `in_progress` 12:16:48Z → `success` 12:32:23Z |
+| Menunggu setuju  | **±38 menit**; job berstatus `waiting` dan tidak ada langkah build yang berjalan                                  |
+| Penyetuju        | `Raka-Mahendra` (agen memicu, tidak menyetujui)                                                                   |
+| Hasil            | `success`, 53m52s (termasuk 38 menit menunggu)                                                                    |
+| Installer        | `sphinx-launcher_0.1.0_x64-setup.exe`, **61.811.503** byte                                                        |
+| SHA-256          | `e00e6fe6d9539d628d605c524bce65d3a5cd092ae7332a8bb279a2ed7e2e0802`                                                |
+| Verifikasi       | `signature_ok: true`, `global_signature_ok: true`, `manifest.ok: true`, key ID `96C5E41CD0651543`                 |
+| Verifikasi ulang | `node scripts/verify-updater-signature.mjs` → `ok: true` (tidak hanya mempercayai JSON workflow)                  |
+| Payload          | `node.exe` v22.21.0 (`47cd6745…d30d`), `hydra_torrent_bridge.dll`, runtime VC++, `ludusavi`, `sidecar`            |
+| Artifact         | `signing-smoke-evidence` (5 file, 61.813.288 B, kedaluwarsa 2026-12-01)                                           |
+
+### Kesimpulan
+
+- **Gate manusia terbukti bekerja.** Berbeda dari Run A, Run B tidak menjalankan
+  satu langkah pun sebelum disetujui: deployment berhenti di `waiting` selama
+  ±38 menit dan `pending_deployments` menahan run sampai pemilik menyetujui.
+- **Secret environment terbukti cukup sendiri.** Dengan repository secret sudah
+  dihapus, tanda tangan yang valid hanya bisa berasal dari secret environment.
+  Key ID tidak berubah (`96C5E41CD0651543`), jadi tidak ada rotasi.
+- **Tidak ada kebocoran secret.** Log menampilkan `TAURI_SIGNING_PRIVATE_KEY: ***`
+  pada dua langkah yang menerimanya, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` kosong,
+  dan tidak ada blob base64 panjang. Artifact hanya berisi lima file allowlist.
+- **Tetap terbuka:** rilis yang benar-benar dipublikasikan lewat CI (draft →
+  publish, `make_latest`, aksi v3), uji instalasi mesin bersih, updater
+  `0.1.0 → next` (Issue #2), proteksi branch `sphinx/main`, dan
+  `can_admins_bypass: true` pada environment.
