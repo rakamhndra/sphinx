@@ -1,0 +1,16 @@
+{
+  "identifier": "com.sphinxlauncher.app.updatertest",
+  "bundle": {
+    "createUpdaterArtifacts": false
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["http://127.0.0.1:8787/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk2QzVFNDFDRDA2NTE1NDMKUldSREZXWFFIT1RGbGg1ZDVHMkc5WGVvNEN3Mlk4dFZySGhZNURSMklpcGppdzZYa0hycmp0cVMK",
+      "dangerousInsecureTransportProtocol": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}
