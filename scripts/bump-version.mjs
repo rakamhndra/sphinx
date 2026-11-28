@@ -58,9 +58,21 @@ const writeVersion = (file, version) => {
   const raw = fs.readFileSync(file.path, "utf8");
 
   if (file.kind === "json") {
-    const parsed = JSON.parse(raw);
-    parsed.version = version;
-    fs.writeFileSync(file.path, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
+    // Replace only the top-level `"version"` value. Re-stringifying the whole
+    // object would expand inline arrays and reformat unrelated keys, which then
+    // fails `prettier --check` on the version-bump commit.
+    const replaced = raw.replace(
+      /^(\s*"version"\s*:\s*")[^"]*(")/m,
+      `$1${version}$2`
+    );
+
+    if (JSON.parse(replaced).version !== version) {
+      throw new Error(
+        `refusing to write ${file.label}: could not update the top-level version`
+      );
+    }
+
+    fs.writeFileSync(file.path, replaced, "utf8");
     return;
   }
 

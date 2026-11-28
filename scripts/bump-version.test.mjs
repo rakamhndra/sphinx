@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { describe, test } from "node:test";
@@ -33,6 +34,82 @@ describe("normalizeVersion", () => {
     assert.throws(() => normalizeVersion("v0.2"), /plain X\.Y\.Z/);
     assert.throws(() => normalizeVersion("latest"), /plain X\.Y\.Z/);
     assert.throws(() => normalizeVersion("vv0.2.0"), /plain X\.Y\.Z/);
+  });
+});
+
+describe("bump-version CLI (write) preserves formatting", () => {
+  test("changes only the version, leaving inline arrays untouched", () => {
+    const project = fs.mkdtempSync(
+      path.join(os.tmpdir(), "sphinx-bump-version-")
+    );
+    fs.mkdirSync(path.join(project, "src-tauri"));
+    fs.mkdirSync(path.join(project, "scripts"));
+    fs.copyFileSync(
+      SCRIPT_PATH,
+      path.join(project, "scripts", "bump-version.mjs")
+    );
+
+    const packageJson = `{
+  "name": "fixture",
+  "version": "0.1.0",
+  "keywords": ["alpha", "beta"],
+  "nested": { "list": [1, 2] }
+}
+`;
+    const tauriConfig = `{
+  "version": "0.1.0",
+  "bundle": {
+    "targets": ["nsis"],
+    "externalBin": ["binaries/node"]
+  },
+  "plugins": {
+    "deep-link": { "desktop": { "schemes": ["sphinx"] } },
+    "updater": { "endpoints": ["https://example/latest.json"] }
+  }
+}
+`;
+    const cargoToml = `[package]
+name = "fixture"
+version = "0.1.0"
+
+[dependencies]
+foo = { version = "1.0.0" }
+`;
+
+    fs.writeFileSync(path.join(project, "package.json"), packageJson);
+    fs.writeFileSync(
+      path.join(project, "src-tauri", "tauri.conf.json"),
+      tauriConfig
+    );
+    fs.writeFileSync(path.join(project, "src-tauri", "Cargo.toml"), cargoToml);
+
+    const result = spawnSync(
+      process.execPath,
+      [path.join(project, "scripts", "bump-version.mjs"), "0.2.0"],
+      { encoding: "utf8" }
+    );
+
+    try {
+      assert.equal(result.status, 0, result.stderr);
+
+      assert.equal(
+        fs.readFileSync(path.join(project, "package.json"), "utf8"),
+        packageJson.replace('"version": "0.1.0"', '"version": "0.2.0"')
+      );
+      assert.equal(
+        fs.readFileSync(
+          path.join(project, "src-tauri", "tauri.conf.json"),
+          "utf8"
+        ),
+        tauriConfig.replace('"version": "0.1.0"', '"version": "0.2.0"')
+      );
+      assert.equal(
+        fs.readFileSync(path.join(project, "src-tauri", "Cargo.toml"), "utf8"),
+        cargoToml.replace('version = "0.1.0"', 'version = "0.2.0"')
+      );
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
   });
 });
 
