@@ -1274,3 +1274,73 @@ instal, restart, dan preservasi data **belum dijalankan**.
 Release pipeline dan signing **terverifikasi**; clean install dan updater E2E
 **BLOCKED**. Issue #2 tetap terbuka. Rincian runbook:
 `docs/testing/clean-machine-installation.md`, `docs/testing/updater-e2e.md`.
+
+## Fase 4.1 — infrastruktur staging terisolasi (29 November 2026)
+
+Fase 4.1 menghapus hambatan "tidak ada kanal update non-publikasi" tanpa
+menyentuh produksi maupun kunci signing. Tidak ada release, tag, atau instalasi
+yang dijalankan, dan `sphinx/main` tidak diubah.
+
+### Yang ditambahkan
+
+| Artefak                      | Path                                                                        | Fungsi                                                                                        |
+| ---------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Override staging             | `scripts/updater-staging/tauri.updater-test.conf.json`                      | Identifier sekali pakai, endpoint loopback, opt-in transport insecure, tanpa signing lokal.   |
+| Config guard + test          | `scripts/check-release-config.mjs` (`.test.mjs`)                            | Memaku produksi; memblokir kebocoran staging lewat CI atau config platform.                   |
+| Server harness + test        | `scripts/updater-test-server.mjs` (`.test.mjs`)                             | Server loopback-only; mereproduksi seluruh mode kegagalan transport/integritas.               |
+| Runner failure matrix + test | `scripts/updater-matrix.mjs` (`.test.mjs`)                                  | Menjalankan server + verifier melalui 15 skenario; menulis bukti JSON/Markdown.               |
+| Pemindai keselamatan data    | `scripts/check-data-safety.mjs` (`.test.mjs`)                               | Gagal bila ada pemanggilan filesystem destruktif di dekat data pengguna atau modul lifecycle. |
+| Dokumentasi uji              | `docs/testing/updater-staging.md`, `docs/testing/updater-failure-matrix.md` | Cara membangun dan menjalankan harness; hasil matrix.                                         |
+
+Build staging mempertahankan `pubkey` produksi dan `createUpdaterArtifacts:
+false`; kunci privat tidak pernah dipakai.
+
+### Hasil otomatis
+
+| Pemeriksaan                                    | Hasil                                       |
+| ---------------------------------------------- | ------------------------------------------- |
+| `check-release-config` (repo nyata)            | VERIFIED (exit 0)                           |
+| Config guard (unit)                            | AUTOMATED TEST PASSED (19/19)               |
+| Server harness (unit, termasuk path traversal) | AUTOMATED TEST PASSED (16/16)               |
+| Matrix (unit, termasuk negatif key salah)      | AUTOMATED TEST PASSED (3/3)                 |
+| Data-safety (unit)                             | AUTOMATED TEST PASSED (9/9)                 |
+| Matrix vs artefak CI asli (Smoke Run B)        | VERIFIED (15/15)                            |
+| Pemindaian kode aplikasi                       | STATICALLY VERIFIED (0 temuan / 2.005 file) |
+
+15/15 matrix mencakup positif (signature valid diterima) dan negatif (byte
+rusak, key ID salah, manifest signature/URL/versi tidak cocok, 404/500, JSON
+invalid, truncate, disconnect).
+
+### Preservasi data
+
+- Tidak ada pemanggilan destruktif (`remove_dir_all`/`remove_file`/`fs.rm`/…)
+  di kode aplikasi: STATICALLY VERIFIED, 0 temuan pada 2.005 file.
+- Template NSIS Tauri: uninstaller menghapus `%APPDATA%\<id>` hanya dengan
+  `/DELETEAPPDATA`/checkbox; updater mengoper `/UPDATE` sehingga blok itu
+  dilewati. STATICALLY VERIFIED.
+- Identifier staging berbeda → data uji terisolasi: VERIFIED (config guard).
+- Data selamat dari upgrade `0.1.0 → 0.1.1` nyata: **BLOCKED** (tanpa mesin
+  disposable). Jadi `DATA PRESERVATION` baru **statically** terverifikasi.
+
+### Kandidat 0.1.1
+
+Worktree detached (`git worktree add --detach`, tanpa branch/tag) menaikkan tiga
+sumber versi `0.1.0 → 0.1.1`; diff-nya tepat tiga baris, `bump-version --check
+0.1.1` lulus, dan `cargo check --all-targets` (`Compiling sphinx-launcher
+v0.1.1`) exit 0. Bump ini juga mengungkap cacat nyata: penulis JSON lama
+me-restringify seluruh objek dan mengembangkan array inline (akan gagal
+`prettier --check`); kini hanya token versi yang diganti, dengan test regresi.
+
+### Klasifikasi Fase 4.1
+
+| Klasifikasi                  | Status                                       |
+| ---------------------------- | -------------------------------------------- |
+| STAGING INFRASTRUCTURE READY | **Ya**                                       |
+| UPDATER VALIDATION VERIFIED  | **Ya** (level harness + verifier)            |
+| DATA PRESERVATION VERIFIED   | **Tidak** — hanya STATICALLY VERIFIED        |
+| CLEAN INSTALL VERIFIED       | **Tidak** — BLOCKED                          |
+| PRODUCTION RELEASE READY     | **Tidak** — B2/B3/B4 + proteksi branch belum |
+
+Blocker B2 (belum ada release CI terpublikasi), B3 (clean install) dan B4
+(updater E2E) tidak berubah. Yang hilang hanyalah alasan "kanal"; mesin
+disposable dan release bertanda tangan tetap bergantung pada pemilik.

@@ -761,3 +761,53 @@ environmental walls. No release was published.
 already has Sphinx app data) and the `0.1.0 → next` updater E2E (needs a newer
 candidate plus that machine). Details and the runbook:
 `docs/testing/clean-machine-installation.md`, `docs/testing/updater-e2e.md`.
+
+---
+
+## 14. Phase 4.1: isolated staging infrastructure (29 November 2026)
+
+Phase 4.1 removed the "no non-publishing update channel" excuse without touching
+production or the signing key. It adds a **test-only** staging build plus a
+loopback harness; a release build is unaffected because the override only exists
+when `--config` is passed explicitly.
+
+**What was added:**
+
+- `scripts/updater-staging/tauri.updater-test.conf.json` — a partial Tauri config
+  (kept outside `src-tauri/` so Tauri's auto-merged platform files cannot pick it
+  up) that changes the `identifier` to `com.sphinxlauncher.app.updatertest`,
+  points `plugins.updater.endpoints` at `http://127.0.0.1:8787/latest.json`, sets
+  `dangerousInsecureTransportProtocol: true`, and sets
+  `createUpdaterArtifacts: false`. The production `pubkey` is unchanged, so the
+  verification path stays real.
+- `scripts/check-release-config.mjs` — pins the production identifier, endpoint
+  and public key, and fails if the staging override could leak into a release
+  (a workflow passing `--config <repo path>`, `TAURI_CONFIG`, a loopback host, or
+  a `src-tauri/tauri.*.conf.json` that sets `plugins.updater`).
+- `scripts/updater-test-server.mjs` — loopback-only HTTP server (path-traversal
+  safe) with scenarios `valid`, `manifest-404/500`, `manifest-invalid-json`,
+  `artifact-404/500`, `corrupt`, `truncate`, `disconnect`, `slow`.
+- `scripts/updater-matrix.mjs` — runs the server + verifier through 15 update
+  outcomes and writes evidence.
+- `scripts/check-data-safety.mjs` — fails if application code adds a destructive
+  filesystem call near user data or inside the update/lifecycle modules.
+
+**Automated results:** config guard VERIFIED; matrix **15/15 VERIFIED** against
+the real CI-signed artifact (Smoke Run B, production key); data-safety scan 0
+findings across 2,005 files; 47 unit cases green across the four new suites.
+
+**Build the staging binary (the only place `--config` is used):**
+
+```powershell
+yarn stage:node
+yarn tauri build --config scripts/updater-staging/tauri.updater-test.conf.json
+```
+
+The staging binary reads its data from
+`%APPDATA%\com.sphinxlauncher.app.updatertest`, never the real directory. It is
+never published and its installer is never signed locally.
+
+**Still blocked:** installing that binary, upgrading through it, and observing
+data preservation need a disposable Windows machine; and a genuinely signed
+`0.1.1` needs CI signing. See `docs/testing/updater-staging.md` and
+`docs/testing/updater-failure-matrix.md`.

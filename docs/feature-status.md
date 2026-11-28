@@ -18,22 +18,22 @@ machine that did not have Node, Rust, and Visual Studio.
 
 ## 1. Core
 
-| Feature                                                       | State      | Evidence / gap                                                                                                                             |
-| ------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Catalogue: Home shelves, genre rows, search, sort             | Shipped    | CDP run on v0.1.0; `docs/screenshots/home.png`, `catalogue.png`                                                                            |
-| Catalogue: Steam developer/publisher filter lists (24h cache) | Shipped    | `getCatalogueNames` handler + LevelDB cache; renderer falls back for old preloads                                                          |
-| Game page: screenshots, rating, genres, times to beat, specs  | Shipped    | CDP run; `game-detail.png`                                                                                                                 |
-| Library: add, remove, covers, playtime, All/PC/Classics, sort | Shipped    | CDP run (add and remove GTA V); `library.png`                                                                                              |
-| Playtime tracking with a recovery scan after a sidecar crash  | Shipped    | `yarn test:crash` 34/34                                                                                                                    |
-| Big Picture in a second window (`#/big-picture`)              | Shipped    | CDP run; `docs/screenshots/big-picture.png`                                                                                                |
-| Interface languages (more than 30) picked from the locale     | Shipped    | `src/locales/`, no test per language                                                                                                       |
-| Themes: create, import, edit, delete                          | Shipped    | `src/renderer/src/pages/settings/appearance/`, no end-to-end test                                                                          |
-| Tray icon and menu                                            | Unfinished | `src-tauri/src/tray.rs` builds it; menu clicks never exercised                                                                             |
-| Single instance, `sphinx://run`, `--hidden`, `--big-picture`  | Unfinished | `src-tauri/src/platform.rs`; a real deep-link click never tested                                                                           |
-| Autostart at login, start minimised                           | Unfinished | `compute_startup` and the autostart plugin; clean-machine behaviour not verified                                                           |
-| In-app updater: check, download, install                      | Unfinished | Code path verified end to end offline (`docs/updater-verification.md`); the `0.1.0 → next` install never ran (no second release, issue #2) |
-| OS integration: dialogs, clipboard, open URL/folder, keychain | Shipped    | `src-tauri/src/{dialogs,clipboard,shell,keychain}.rs`, unit tests                                                                          |
-| IPC allowlist, strict CSP, restricted `local:` scheme         | Shipped    | `src-tauri/src/ipc/`, `docs/tauri-security.md`                                                                                             |
+| Feature                                                       | State      | Evidence / gap                                                                                                                                                                     |
+| ------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Catalogue: Home shelves, genre rows, search, sort             | Shipped    | CDP run on v0.1.0; `docs/screenshots/home.png`, `catalogue.png`                                                                                                                    |
+| Catalogue: Steam developer/publisher filter lists (24h cache) | Shipped    | `getCatalogueNames` handler + LevelDB cache; renderer falls back for old preloads                                                                                                  |
+| Game page: screenshots, rating, genres, times to beat, specs  | Shipped    | CDP run; `game-detail.png`                                                                                                                                                         |
+| Library: add, remove, covers, playtime, All/PC/Classics, sort | Shipped    | CDP run (add and remove GTA V); `library.png`                                                                                                                                      |
+| Playtime tracking with a recovery scan after a sidecar crash  | Shipped    | `yarn test:crash` 34/34                                                                                                                                                            |
+| Big Picture in a second window (`#/big-picture`)              | Shipped    | CDP run; `docs/screenshots/big-picture.png`                                                                                                                                        |
+| Interface languages (more than 30) picked from the locale     | Shipped    | `src/locales/`, no test per language                                                                                                                                               |
+| Themes: create, import, edit, delete                          | Shipped    | `src/renderer/src/pages/settings/appearance/`, no end-to-end test                                                                                                                  |
+| Tray icon and menu                                            | Unfinished | `src-tauri/src/tray.rs` builds it; menu clicks never exercised                                                                                                                     |
+| Single instance, `sphinx://run`, `--hidden`, `--big-picture`  | Unfinished | `src-tauri/src/platform.rs`; a real deep-link click never tested                                                                                                                   |
+| Autostart at login, start minimised                           | Unfinished | `compute_startup` and the autostart plugin; clean-machine behaviour not verified                                                                                                   |
+| In-app updater: check, download, install                      | Unfinished | Code path verified offline (`docs/updater-verification.md`); Phase 4.1 adds a staging harness and a 15/15 failure matrix, but the real `0.1.0 → next` install never ran (issue #2) |
+| OS integration: dialogs, clipboard, open URL/folder, keychain | Shipped    | `src-tauri/src/{dialogs,clipboard,shell,keychain}.rs`, unit tests                                                                                                                  |
+| IPC allowlist, strict CSP, restricted `local:` scheme         | Shipped    | `src-tauri/src/ipc/`, `docs/tauri-security.md`                                                                                                                                     |
 
 ## 2. Behind feature flags
 
@@ -150,6 +150,15 @@ this build.
   match) and that tampered/mismatched fixtures are rejected by the verifier, but
   the real upgrade is **BLOCKED**: no disposable Windows machine and no
   non-publishing channel for a newer candidate (`docs/testing/updater-e2e.md`).
+- **Phase 4.1** built that missing channel: a test-only staging build
+  (`scripts/updater-staging/tauri.updater-test.conf.json`), a loopback harness
+  (`scripts/updater-test-server.mjs`), a failure-matrix runner
+  (`scripts/updater-matrix.mjs`, 15/15 VERIFIED against the real CI artifact), a
+  config guard (`scripts/check-release-config.mjs`) and a data-safety scanner
+  (`scripts/check-data-safety.mjs`). It proves the config boundary and every
+  rejection path, and adds no destructive filesystem call (0 findings in 2,005
+  files). Installing and upgrading still need a disposable machine
+  (`docs/testing/updater-staging.md`, `docs/testing/updater-failure-matrix.md`).
 - The **clean-machine install** test is **BLOCKED** (Phase 4): no VM/Sandbox, no
   admin rights, and the only host already has Sphinx user data. No install or
   uninstall was performed (`docs/testing/clean-machine-installation.md`).

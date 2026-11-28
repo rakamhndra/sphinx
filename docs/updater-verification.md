@@ -151,3 +151,42 @@ then immediately `updater.download`; the user only triggers `install`; the
 `on_before_exit` hook stops the sidecar with a 12 s budget before the NSIS
 installer runs; and **no rollback mechanism exists**. The full plan and runbook are
 in `docs/testing/updater-e2e.md`. Issue #2 stays open.
+
+## Phase 4.1 (29 November 2026): staging harness and automated failure matrix
+
+Phase 4.1 built the non-publishing update channel that Phase 4 lacked, so the
+failure modes can be exercised repeatedly without a release of any kind.
+
+- **Staging build.** `scripts/updater-staging/tauri.updater-test.conf.json` is a
+  `--config` override that changes the app `identifier`, points the updater at
+  `http://127.0.0.1:8787/latest.json`, and keeps the **production public key**.
+  It never signs anything and never touches production data.
+- **Config guard.** `scripts/check-release-config.mjs` pins the production
+  identifier/endpoint/pubkey and fails if the staging override could reach a
+  release (workflow `--config` path, `TAURI_CONFIG`, loopback host, or a platform
+  config that sets `plugins.updater`). 19 unit cases; VERIFIED on the repo.
+- **Failure matrix.** `scripts/updater-matrix.mjs` runs the loopback harness plus
+  `verify-updater-signature.mjs` through 15 outcomes against the real CI-signed
+  Smoke Run B artifact: **15/15 VERIFIED**. Positive row accepted; corrupt byte,
+  wrong key ID, manifest signature/URL/version mismatch, 404/500, invalid JSON,
+  truncation and disconnect all rejected/failed safely.
+- **Data-safety guard.** `scripts/check-data-safety.mjs` scans application code
+  and fails on any destructive filesystem call near user data or in the
+  update/lifecycle modules: STATICALLY VERIFIED, 0 findings in 2,005 files.
+
+What this proves: the harness reproduces every transport and integrity failure
+mode, and the verification algorithm rejects each bad payload. What it does
+**not** prove: the running app detecting, downloading, installing and restarting.
+That still needs a disposable Windows machine and a signed `0.1.1` candidate.
+
+| Check                                   | Result                            |
+| --------------------------------------- | --------------------------------- |
+| Config guard (unit)                     | AUTOMATED TEST PASSED (19/19)     |
+| Harness server (unit)                   | AUTOMATED TEST PASSED (16/16)     |
+| Matrix (unit, incl. wrong-key negative) | AUTOMATED TEST PASSED (3/3)       |
+| Data-safety (unit)                      | AUTOMATED TEST PASSED (9/9)       |
+| Matrix against real CI artifact         | VERIFIED (15/15)                  |
+| Data-safety scan on permissions repo    | STATICALLY VERIFIED (2,005 files) |
+| App-level install / restart / preserve  | BLOCKED (no disposable machine)   |
+
+Details: `docs/testing/updater-staging.md`, `docs/testing/updater-failure-matrix.md`.

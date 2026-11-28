@@ -143,6 +143,14 @@ using `tauri build --config <override>.json` where the override only replaces
 **exactly** the production key, so signature verification is the real path. This
 tests the plugin download/install/restart, not the GitHub hosting.
 
+> **Phase 4.1: design A is implemented and guarded.** The override is
+> `scripts/updater-staging/tauri.updater-test.conf.json`, the server is
+> `scripts/updater-test-server.mjs`, and `scripts/check-release-config.mjs`
+> prevents the override from reaching a release build. The automated matrix
+> (`scripts/updater-matrix.mjs`) covers the verification half (15/15 VERIFIED);
+> the plugin download/install/restart half still needs the disposable machine.
+> See `docs/testing/updater-staging.md`.
+
 **B. Extend the smoke workflow with a `candidate_version` input and a
 non-publishing manifest upload (no GitHub Release).** This needs a public URL for the
 manifest; an Actions artifact is not reachable by the app without authentication, so

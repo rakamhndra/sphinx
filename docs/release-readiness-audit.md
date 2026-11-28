@@ -570,3 +570,91 @@ gates are **BLOCKED** for lack of a disposable Windows machine.
 
 See `docs/testing/clean-machine-installation.md` and
 `docs/testing/updater-e2e.md` for the environment inventory and the exact runbook.
+
+---
+
+## 9. Phase 4.1 — isolated staging infrastructure (29 November 2026)
+
+Phase 4.1 attacked the parts of the §8 blockers that do **not** need a disposable
+machine: the absent non-publishing update channel, and the absence of an
+automated data-preservation guard. It added a test-only staging build, a
+loopback harness and two automated guards. It published nothing and installed
+nothing.
+
+### 9.1 What was added
+
+| Artifact                      | Path                                                                        | Purpose                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Staging override              | `scripts/updater-staging/tauri.updater-test.conf.json`                      | Disposable identifier, loopback endpoint, insecure-transport opt-in, no local signing.         |
+| Config guard + tests          | `scripts/check-release-config.mjs` (`.test.mjs`)                            | Pins production; blocks staging leakage through CI or platform config.                         |
+| Harness server + tests        | `scripts/updater-test-server.mjs` (`.test.mjs`)                             | Loopback-only server that reproduces every transport/integrity failure mode.                   |
+| Failure-matrix runner + tests | `scripts/updater-matrix.mjs` (`.test.mjs`)                                  | Drives server + verifier through 15 outcomes; writes JSON/Markdown evidence.                   |
+| Data-safety scanner + tests   | `scripts/check-data-safety.mjs` (`.test.mjs`)                               | Fails if a destructive filesystem call appears near user data or in the update/lifecycle code. |
+| Test documentation            | `docs/testing/updater-staging.md`, `docs/testing/updater-failure-matrix.md` | How to build and run the staging harness; the matrix results.                                  |
+
+The design keeps the production trust anchor and never uses the private key: the
+staging build keeps the production `pubkey`, sets `createUpdaterArtifacts:
+false`, and serves the **already CI-signed** Smoke Run B artifact.
+
+### 9.2 Guard results (automated)
+
+| Check                                       | Command                                             | Result                                         |
+| ------------------------------------------- | --------------------------------------------------- | ---------------------------------------------- |
+| Production config pinned, staging isolated  | `node scripts/check-release-config.mjs`             | VERIFIED (exit 0)                              |
+| Config guard unit cases                     | `node --test scripts/check-release-config.test.mjs` | AUTOMATED TEST PASSED (19/19)                  |
+| Harness server, incl. path traversal        | `node --test scripts/updater-test-server.test.mjs`  | AUTOMATED TEST PASSED (16/16)                  |
+| Matrix is not vacuous (wrong key fails)     | `node --test scripts/updater-matrix.test.mjs`       | AUTOMATED TEST PASSED (3/3)                    |
+| Application code has no destructive FS call | `node scripts/check-data-safety.mjs`                | STATICALLY VERIFIED (0 findings / 2,005 files) |
+| Data-safety unit cases                      | `node --test scripts/check-data-safety.test.mjs`    | AUTOMATED TEST PASSED (9/9)                    |
+
+### 9.3 Automated failure matrix
+
+`node scripts/updater-matrix.mjs` ran against the real CI-signed artifact (Smoke
+Run B, production public key) with the manifest advertising `0.1.1` over a
+`0.1.0` baseline: **15/15 VERIFIED**. Positive (valid signature accepted), and
+negatives (corrupt byte, wrong key ID, manifest signature/URL/version mismatch,
+404/500, invalid JSON, truncation, disconnect) all behaved as required. Full
+table in `docs/testing/updater-failure-matrix.md`.
+
+This closes "no non-publishing update channel": a staging build can now be
+pointed at the harness with `--config`, and the harness + verifier observe every
+outcome the plugin would. What it does **not** close is running the actual app.
+
+### 9.4 Data preservation
+
+| Evidence                                                                                      | Result                                    |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Static scan: no `remove_dir_all`/`remove_file`/`fs.rm`/… in application code                  | STATICALLY VERIFIED (2,005 files, 0 hits) |
+| Tauri NSIS template: uninstaller deletes `%APPDATA%\<id>` only with `/DELETEAPPDATA`/checkbox | STATICALLY VERIFIED (official template)   |
+| Updater passes `/UPDATE`, which skips that block                                              | STATICALLY VERIFIED (plugin source)       |
+| Staging build identifier differs, so test data is isolated                                    | VERIFIED (config guard)                   |
+| Data survives a **real** `0.1.0 → 0.1.1` upgrade                                              | **BLOCKED** (no disposable machine)       |
+
+The regression guard proves this repository adds no code that deletes user data.
+It is not an observation of an upgrade, so `DATA PRESERVATION` is **statically**
+verified, not observed.
+
+### 9.5 Candidate preparation
+
+A detached worktree (`git worktree add --detach <tmp> HEAD`, no branch, no tag)
+bumped the three version sources `0.1.0 → 0.1.1` with `scripts/bump-version.mjs`.
+The change is exactly three one-line edits; `bump-version --check 0.1.1` passes.
+The bump exposed and fixed a real defect: the writer re-stringified JSON and
+expanded inline arrays (which would have failed `prettier --check`); it now
+replaces only the version token, with a regression test. `sphinx/main` was not
+touched and the candidate is not publishable (no CI signing in this phase).
+
+### 9.6 Phase 4.1 classifications
+
+| Classification               | Status                                         |
+| ---------------------------- | ---------------------------------------------- |
+| STAGING INFRASTRUCTURE READY | **Yes**                                        |
+| UPDATER VALIDATION VERIFIED  | **Yes** (harness + verifier level)             |
+| DATA PRESERVATION VERIFIED   | **No** — STATICALLY VERIFIED only              |
+| CLEAN INSTALL VERIFIED       | **No** — BLOCKED                               |
+| PRODUCTION RELEASE READY     | **No** — B2/B3/B4 and branch protection remain |
+
+Blockers B2 (no published CI release), B3 (clean-machine install) and B4
+(`0.1.0 → next` E2E) are unchanged. The staging work removes the _channel_
+excuse; the disposable machine and the authorized signed release remain
+owner-gated.
