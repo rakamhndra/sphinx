@@ -36,24 +36,27 @@ that has none. Never invent a password for this key.
 
 These are different claims and must not be collapsed into "signing works":
 
-| Claim                                           | Status                 | Evidence                                                                                                                                  |
-| ----------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `plugins.updater.pubkey` matches the keypair    | **Verified locally**   | Public key file and config decode to the same 42-byte blob; key ID `96C5E41CD0651543`                                                     |
-| The key is passwordless                         | **Verified locally**   | Signing succeeds with no password and with an explicit empty string; a wrong password fails with `Wrong password for that key`            |
-| The published `v0.1.0` signature is valid       | **Verified locally**   | `scripts/verify-updater-signature.mjs` verifies the installer's `.sig` and global signature against the committed public key              |
-| `TAURI_SIGNING_PRIVATE_KEY` exists in GitHub    | **Unverified**         | A secret cannot be read back; this checkout has no authenticated `gh`/API access. Confirm it in the `release-signing` environment (§12)   |
-| `release-signing` environment is protected      | **Not yet configured** | Both signing workflows declare it, but the owner must create it with a required reviewer and `sphinx/main` rule before any push (see §12) |
-| GitHub Actions can build **and sign**           | **Not yet proven**     | Run the manual smoke workflow in §11 (after §12); no run has happened yet                                                                 |
-| A production release was built and signed by CI | **Not yet**            | The only release run failed at `Build the bundle`; the public 0.1.0 bundles `node.exe` 24.22.1, not the CI-pinned 22.21.0                 |
-| A clean machine installs and runs the app       | **Not run**            | §8                                                                                                                                        |
-| The updater works end to end (`0.1.0 → next`)   | **Not run**            | Issue #2                                                                                                                                  |
+| Claim                                           | Status                 | Evidence                                                                                                                                                 |
+| ----------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugins.updater.pubkey` matches the keypair    | **Verified locally**   | Public key file and config decode to the same 42-byte blob; key ID `96C5E41CD0651543`                                                                    |
+| The key is passwordless                         | **Verified locally**   | Signing succeeds with no password and with an explicit empty string; a wrong password fails with `Wrong password for that key`                           |
+| The published `v0.1.0` signature is valid       | **Verified locally**   | `scripts/verify-updater-signature.mjs` verifies the installer's `.sig` and global signature against the committed public key                             |
+| `TAURI_SIGNING_PRIVATE_KEY` exists in GitHub    | **Verified (by name)** | `release-signing` holds an environment secret of that name; a repository-level secret of the same name also exists. Values stay unreadable               |
+| `release-signing` environment exists            | **Verified**           | Created 10:23Z with deployment branches/tags `sphinx/main` and `v*`                                                                                      |
+| `release-signing` has a working approval gate   | **Not yet**            | The environment has a branch/tag policy only — **no required reviewer** — so Smoke Run A never paused (B5 in the audit)                                  |
+| GitHub Actions can build **and sign**           | **Verified (Run A)**   | [Run 46136034410](https://github.com/Raka-Mahendra/sphinx/actions/runs/46136034410) built and signed the real installer; re-verified locally, `ok: true` |
+| The **environment** secret alone can sign       | **Not yet**            | Needs Smoke Run B, after the repository-level secret is deleted (§11)                                                                                    |
+| A production release was built and signed by CI | **Not yet**            | The only release run failed at `Build the bundle`; the public 0.1.0 bundles `node.exe` 24.22.1, not the CI-pinned 22.21.0                                |
+| A clean machine installs and runs the app       | **Not run**            | §8                                                                                                                                                       |
+| The updater works end to end (`0.1.0 → next`)   | **Not run**            | Issue #2                                                                                                                                                 |
 
 > **Verification status.** The workflow's `Require the updater signing key`
 > step checks non-emptiness only. Local signatures prove the key and the
-> verification algorithm; they do **not** prove the GitHub secret exists or that
-> Actions can use it. The `release-signing` environment must also exist with a
-> required reviewer before any push (§12). Only a smoke run in §11 (or a real
-> signed release) proves that CI can sign.
+> verification algorithm; Smoke Run A (§11) proves that a GitHub runner can
+> build and sign the real package. Still unproven: that the environment has a
+> **working reviewer gate** (it does not yet — add a required reviewer, §12) and
+> that the **environment** secret alone is used (needs Smoke Run B). Only a
+> paused-then-approved Smoke Run B, or a real signed release, closes those.
 
 ---
 
@@ -465,7 +468,7 @@ It is deliberately separate from the release pipeline:
 | Trigger                      | `workflow_dispatch` only                                  | `v*` tag                                          |
 | Allowed ref                  | `sphinx/main` in `Raka-Mahendra/sphinx` only              | tag in `Raka-Mahendra/sphinx`                     |
 | Permissions                  | `contents: read`                                          | `contents: read` build, `write` for draft/publish |
-| Environment                  | `release-signing`, required reviewer                      | `release-signing`, required reviewer              |
+| Environment                  | `release-signing` (reviewer rule must be configured)      | `release-signing` (same)                          |
 | Signing secret               | `TAURI_SIGNING_PRIVATE_KEY` only, empty password          | same                                              |
 | Builds the real NSIS package | yes                                                       | yes                                               |
 | Creates a tag or release     | **no**                                                    | yes                                               |
@@ -538,6 +541,38 @@ push itself would let GitHub auto-create an unprotected environment (see §12).
 
 5. Record the run URL and the JSON result on issue #5.
 
+### The first real run (Smoke Run A)
+
+[Run 46136034410](https://github.com/Raka-Mahendra/sphinx/actions/runs/46136034410)
+on `7e911a7b1` completed successfully on 28 November 2026: a GitHub-hosted
+`windows-latest` runner built the real 61,810,811-byte installer, signed it, and
+`signature-verification.json` returned `ok: true` with key ID
+`96C5E41CD0651543`. The installer, its `.sig`, `latest.json`, `SHA256SUMS` and the
+verification JSON were downloaded again and re-verified independently — every
+file matches byte for byte.
+
+Two caveats, both for the repository owner to close:
+
+- **No approval gate fired.** `release-signing` currently carries a deployment
+  branch/tag policy but **no required reviewer**, so the run went straight to the
+  build. The gate protects nothing until a reviewer is configured.
+- **The secret source is not isolated.** A repository-level
+  `TAURI_SIGNING_PRIVATE_KEY` still exists next to the environment secret, so this
+  run does not prove the environment copy is the one that signed.
+
+### The second run (Smoke Run B) proves isolation
+
+Only after the owner deletes the repository-level secret does a repeat run prove
+that the environment secret is sufficient by itself:
+
+1. Owner deletes the repository-level `TAURI_SIGNING_PRIVATE_KEY` (keep the
+   environment secret).
+2. Re-run this workflow. It must **pause for approval** (which proves the reviewer
+   rule now works) and then return `ok: true` with key ID `96C5E41CD0651543`.
+
+Until Smoke Run B passes, treat "the key is reachable only through the protected
+environment" as unproven.
+
 ### How to read a failure
 
 | Where it fails                                      | What it means                                                                                                                                 |
@@ -546,16 +581,21 @@ push itself would let GitHub auto-create an unprotected environment (see §12).
 | `Build and sign the Windows bundle`, wrong password | A password secret is set for a passwordless key. Remove `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.                                                 |
 | `Build and sign the Windows bundle`, signing error  | The secret is not the key whose public half is in `tauri.conf.json`, or the key is damaged. Compare the key ID; never print the key.          |
 | `Verify the signature and the manifest`             | The build produced a signature that does not match the committed public key, or the manifest is inconsistent. Treat the artifact as unusable. |
-| Any build error before signing                      | A build/toolchain problem, not a signing proof. The secret's presence is still unproven.                                                      |
+| Any build error before signing                      | A build/toolchain problem, not a signing proof. This run did not exercise the secret.                                                         |
 
 ### What a pass proves — and does not
 
 A pass proves that a GitHub-hosted Windows runner built the real package and
 signed its updater artifact with the key whose public half is committed. That is
-the evidence issue #5 needs for "CI can sign".
+the evidence issue #5 needs for "CI can sign", and Smoke Run A is exactly that
+proof (see above).
 
 It does **not** prove:
 
+- that the environment's **approval gate** actually engaged — Smoke Run A ran
+  without a reviewer rule configured (blocker B5);
+- that the **environment** secret is the source rather than a repository-level
+  fallback — that needs Smoke Run B;
 - that a **published** release works (`make_latest`, draft finalization, asset
   upload) — that needs an authorized tag;
 - that the installer passes SmartScreen/Smart App Control (§8);
@@ -584,6 +624,17 @@ An environment is an approval gate: the job is created, then it pauses at
 **Review pending deployments** until a listed reviewer approves it. No step —
 checkout, install, build or signing — runs before that approval. It is the one
 place where a human confirms "yes, sign with this key now".
+
+### Current state (28 November 2026)
+
+`release-signing` **exists** (created 10:23Z) with deployment branches/tags
+`sphinx/main` and `v*`, and it holds the `TAURI_SIGNING_PRIVATE_KEY` environment
+secret (created 10:26Z). What it does **not** yet have is a **required reviewer**:
+its only protection rule is the branch/tag policy, and `can_admins_bypass` is
+`true`. Smoke Run A therefore built and signed with **no approval pause**. Adding
+a reviewer is what turns this into an actual gate — do it before the next signing
+run. A repository-level `TAURI_SIGNING_PRIVATE_KEY` is also still present; see
+"Move the signing secret into the environment scope" below.
 
 ### Why the environment must exist before the workflow is pushed
 
@@ -637,12 +688,16 @@ Safe migration (the key never leaves GitHub):
    workflow passes an explicit empty string.
 2. Keep the existing repository-level secret for now. An environment secret with
    the same name takes precedence for jobs that declare the environment, so the
-   value is unambiguous.
+   value is unambiguous. (As of 28 November 2026 that repository secret is still
+   present.)
 3. Run the smoke workflow (§11) once and confirm `signature-verification.json`
    shows `ok: true` — that proves the environment secret works.
 4. Only after a green smoke run, **delete** the repository-level
    `TAURI_SIGNING_PRIVATE_KEY`, leaving the key reachable solely through
-   `release-signing`.
+   `release-signing`. Then run the smoke workflow **again** (Smoke Run B): a
+   green run with the repository secret gone proves the environment copy is the
+   one that signed, and a run that pauses for approval proves the reviewer rule
+   works.
 
 Until step 3 passes, do not delete the repository secret: removing the only
 working copy would leave no way to sign until it is re-added.

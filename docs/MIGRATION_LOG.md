@@ -1102,3 +1102,55 @@ valid, key ID cocok, dan manifest konsisten. Itu membuktikan algoritme dan
 keypair, bukan keberadaan secret atau kemampuan runner.
 
 Tidak ada rotasi key, tag, atau release pada putaran ini.
+
+## Fase 3 — validasi signing CI terlindungi (28 November 2026)
+
+Fase 3 menindaklanjuti Fase 2.1: pemilik telah **push** commit `7e911a7b1` ke
+`sphinx/main`, membuat GitHub Environment `release-signing`, menambahkan secret
+dan menjalankan `tauri-signing-smoke.yml` sekali. Sesi ini melakukan verifikasi
+**read-only** terhadap eksekusi tersebut (tidak ada perubahan infra/secret).
+
+### Fakta environment
+
+| Pemeriksaan                   | Hasil                                                          |
+| ----------------------------- | -------------------------------------------------------------- |
+| Environment `release-signing` | Ada, dibuat 28 Nov 2026 10:23Z                                 |
+| Protection rule               | **Hanya `branch_policy`** — **tidak ada `required_reviewers`** |
+| `can_admins_bypass`           | `true`                                                         |
+| Deployment branch policy      | branch `sphinx/main` dan tag `v*`                              |
+| Environment secret            | `TAURI_SIGNING_PRIVATE_KEY` (dibuat 10:26Z)                    |
+| Repository secret             | `TAURI_SIGNING_PRIVATE_KEY` **masih ada**                      |
+| `sphinx/main` protected?      | **Tidak** (404 "Branch not protected", tanpa ruleset)          |
+
+### Bukti Smoke Run A
+
+| Field          | Nilai                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| Run            | `46136034410` — <https://github.com/Raka-Mahendra/sphinx/actions/runs/46136034410>                 |
+| Commit         | `7e911a7b174179930c388970cc73407a79765936`                                                         |
+| Event / branch | `workflow_dispatch` / `sphinx/main`                                                                |
+| Hasil          | `success`, 15m14s, `windows-latest`, Node `v22.21.0`, Rust `stable`                                |
+| Installer      | `sphinx-launcher_0.1.0_x64-setup.exe`, 61.810.811 byte                                             |
+| SHA-256        | `2cee531415aafaf3e1a1bbfede03a7e51c8fdf1009542bcea1dde75c84f59630`                                 |
+| Verifikasi     | `signature_ok: true`, `global_signature_ok: true`, `key_id` `96C5E41CD0651543`, `ok: true`         |
+| Artifact       | `signing-smoke-evidence` (5 file: installer, `.sig`, `latest.json`, `SHA256SUMS`, JSON verifikasi) |
+
+Installer CI (61.810.811 B) **berbeda** dari aset `v0.1.0` publik (63.244.484 B):
+yang CI membundel `node.exe` v22.21.0 (sesuai pin CI), sedangkan aset publik
+membundel v24.22.1. Isi installer CI nyata: `sphinx-launcher.exe`, `node.exe`,
+`hydra-native\hydra_torrent_bridge.dll` + runtime VC++, `ludusavi`, `sidecar`.
+
+### Yang belum terbukti
+
+- **Gate persetujuan tidak aktif.** Karena tidak ada `required_reviewers`, run
+  langsung build tanpa jeda "Review pending deployments". Jadi Smoke Run A
+  membuktikan "CI bisa build & sign", **bukan** bahwa gate manusia bekerja.
+- **Isolasi secret environment belum terbukti.** Repository secret dengan nama
+  sama masih ada, sehingga tidak dapat dipastikan secret environment-lah yang
+  dipakai. Perlu **Smoke Run B** setelah repository secret dihapus.
+- Belum ada **rilis** yang dibangun/di-sign CI; `release.yml` (draft/publish) dan
+  aksi v3 belum tervalidasi.
+- Tidak ada kebocoran secret di log: `TAURI_SIGNING_PRIVATE_KEY: ***`, password
+  kosong, tanpa blob base64.
+
+Tidak ada tag, release, aset, atau perubahan nilai secret pada putaran ini.

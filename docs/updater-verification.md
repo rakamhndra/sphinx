@@ -71,10 +71,12 @@ issue and close it.
 Issue #2 cannot be exercised end to end until a second release is published. The
 workflow requires only `TAURI_SIGNING_PRIVATE_KEY`, and the key is passwordless,
 so `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is intentionally unset (an unset GitHub
-secret is an empty string, which Tauri accepts for this key). Whether the secret
-is currently present **could not be verified** without repository
-authentication; the preflight only checks that it is non-empty at run time. A
-CI-signed build has not been produced yet, so it is still the missing proof.
+secret is an empty string, which Tauri accepts for this key). The secret's
+presence is now **verified by name**: `release-signing` holds an environment
+secret `TAURI_SIGNING_PRIVATE_KEY`, and a repository-level secret of the same name
+still exists, so the environment copy is not yet _proven_ to be the source — that
+needs Smoke Run B (`docs/release.md` §11). A CI-signed build now exists: Smoke Run
+A built and signed the real installer and re-verified `ok: true` (below).
 
 `tauri-release.yml` still fails the build **before** it compiles anything when
 the key secret is missing, with a pointer to `docs/release.md` §§1, 3 and 9,
@@ -103,11 +105,15 @@ result with `scripts/verify-updater-signature.mjs`. The verifier mirrors
 `tauri-plugin-updater` (key ID, Ed25519 over the BLAKE2b-512 prehash or legacy
 bytes, and the global signature) and was run against the published `v0.1.0`
 installer: `signature_ok`, `global_signature_ok` and `manifest.ok` are all
-`true`, with key ID `96C5E41CD0651543`. That validates the algorithm and the
-keypair, **not** the secret's presence or the runner's ability to sign. The
-smoke workflow has not run yet, and the `release-signing` environment it requires
-does not exist yet; pushing it needs owner authorization **after** the
-environment is protected. See `docs/release.md` §§11–12.
+`true`, with key ID `96C5E41CD0651543`. That validated the algorithm and the keypair. The smoke workflow has now **run**:
+[Run 46136034410](https://github.com/Raka-Mahendra/sphinx/actions/runs/46136034410)
+on `7e911a7b1` built and signed the real 61,810,811-byte installer, and its
+`signature-verification.json` reports `signature_ok`, `global_signature_ok` and
+`manifest.ok` all `true` with key ID `96C5E41CD0651543`; the artifact re-verifies
+independently. Still unproven: `release-signing` has **no required reviewer**, so
+no approval gate engaged, and the repository-level secret of the same name means
+the environment copy is not proven to be the source (Smoke Run B). See
+`docs/release.md` §§11–12.
 
 The build itself no longer needs a developer `.env`: `scripts/build-sidecar.mjs`
 defines every `MAIN_VITE_*` key the sources read and defaults it to `""` (see

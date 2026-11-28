@@ -117,25 +117,27 @@ this build.
 - The release workflow has never completed. The release is designed to use only
   `TAURI_SIGNING_PRIVATE_KEY`, and the key is passwordless, so
   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is intentionally unset (issue #5). The
-  secret's presence could not be verified from this checkout (no authenticated
-  `gh`/API access), so a signed build is the only proof. The workflow still
-  fails before compiling when the key secret is missing. A CI-built signed
-  release has not been produced yet; the public 0.1.0 assets were uploaded
-  outside the failed workflow run, and their bundled `node.exe` is v24.22.1,
-  not the CI-pinned v22.21.0.
+  secret exists by name (environment `release-signing` and, still, the repository
+  scope). A CI-built **signed artifact** now exists — Smoke Run
+  [46136034410](https://github.com/Raka-Mahendra/sphinx/actions/runs/46136034410)
+  built and signed the real installer — but no CI-built signed **release** has
+  been published; the public 0.1.0 assets were uploaded outside the failed
+  workflow run, and their bundled `node.exe` is v24.22.1, not the CI-pinned
+  v22.21.0.
 - A manual, non-publishing signing smoke workflow
   (`.github/workflows/tauri-signing-smoke.yml`) and a verifier
-  (`scripts/verify-updater-signature.mjs`) are prepared. The verifier reproduces
-  the updater's checks and passes against the published `v0.1.0` installer, but
-  the workflow **has not been run**: it is not yet on GitHub, and pushing it
-  requires owner authorization. "GitHub Actions can sign" is therefore still
-  unproven.
-- Both signing jobs now run in the `release-signing` GitHub Environment, so a
-  run (smoke or tag) stops for a required reviewer before any step executes. The
-  environment is **not created yet**: the owner must create and protect it
-  before the workflow is pushed, because a workflow that references an unknown
-  environment can make GitHub auto-create it without protection
-  (`docs/release.md` §12).
+  (`scripts/verify-updater-signature.mjs`) exist. The verifier reproduces the
+  updater's checks and passes against both the published `v0.1.0` installer and
+  the fresh CI-signed installer. The workflow **has now run**: Smoke Run A built
+  the real Windows package, signed it and verified it (`ok: true`, key ID
+  `96C5E41CD0651543`). "GitHub Actions can sign" is therefore proven.
+- Both signing jobs run in the `release-signing` GitHub Environment. The
+  environment **exists** (with deployment branches/tags `sphinx/main` and `v*`),
+  but it has **no required reviewer** — only a branch policy — so the approval
+  gate did not engage and Smoke Run A built without pausing. A repository-level
+  `TAURI_SIGNING_PRIVATE_KEY` also still exists, so the environment secret is not
+  yet proven to be the source. Add a reviewer and run Smoke Run B
+  (`docs/release.md` §§11–12).
 - The release action was migrated from the end-of-life
   `softprops/action-gh-release@v2` (Node 20, no longer maintained) to `@v3`
   (Node 24). The inputs and draft/finalize code paths used here are unchanged,
