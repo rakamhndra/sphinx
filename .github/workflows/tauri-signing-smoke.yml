@@ -38,7 +38,7 @@ env:
 jobs:
   sign:
     if: >-
-      github.repository == 'Raka-Mahendra/sphinx' &&
+      github.repository == 'rakamhndra/sphinx' &&
       github.ref == 'refs/heads/sphinx/main'
     name: Build and sign (no publish)
     runs-on: windows-latest

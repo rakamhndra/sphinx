@@ -21,7 +21,7 @@ blocked status as a pass.
 | -------------- | ------------------------------------------------------------------------------------- |
 | Installer      | `sphinx-launcher_0.1.0_x64-setup.exe`                                                 |
 | Source         | Smoke Run B artifact `signing-smoke-evidence`                                         |
-| Run            | [`46140835609`](https://github.com/Raka-Mahendra/sphinx/actions/runs/46140835609)     |
+| Run            | [`46140835609`](https://github.com/rakamhndra/sphinx/actions/runs/46140835609)        |
 | Commit         | `7e911a7b174179930c388970cc73407a79765936`                                            |
 | Size / SHA-256 | 61,811,503 bytes / `e00e6fe6d9539d628d605c524bce65d3a5cd092ae7332a8bb279a2ed7e2e0802` |
 | Signature      | `ok: true`, key ID `96C5E41CD0651543` (independently re-verified)                     |

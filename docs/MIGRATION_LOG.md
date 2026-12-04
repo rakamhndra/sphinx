@@ -24,7 +24,7 @@ diubah.
 12. [x] Tulis `docs/network-calls.md`.
 13. [x] Tulis `docs/baseline-behavior.md`.
 14. [x] Commit dokumen Fase 0.
-15. [ ] Minta repo kosong publik `Raka-Mahendra/sphinx` dan izin push.
+15. [ ] Minta repo kosong publik `rakamhndra/sphinx` dan izin push.
 
 ## Baseline
 
@@ -208,7 +208,7 @@ diverifikasi atau dijalankan.
 - **Blocker:** `hydra-native.node` tidak ada dan tidak dapat dikompilasi tanpa
   Rust + MSVC + Windows SDK. Perlu addon prebuilt resmi atau instalasi
   toolchain. Tanpa ini Fase 0 belum memenuhi verifikasi native secara penuh.
-- **Blocker:** repo `Raka-Mahendra/sphinx` yang ada adalah fork publik berisi
+- **Blocker:** repo `rakamhndra/sphinx` yang ada adalah fork publik berisi
   materi. PRD meminta repo publik non-fork yang kosong. Pengguna akan
   membuat/mengonfirmasi repo tersebut; `origin` ditambahkan setelah itu.
 - **Izin:** `git push` ditahan atas permintaan pengguna dan memerlukan izin
@@ -443,7 +443,7 @@ tergolong Fase 5 sebagian:
 
 | Berkas                                                                                                                                    | Status kode                                                                                                                                                                                     | Verifikasi                                                                                       | Kesenjangan                                                                                                                                                                                                                                                                            |
 | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src-tauri/src/updater.rs` (+ `src-tauri/src/sidecar/rpc.rs`, `src/main/services/update-manager.ts`, `tauri.conf.json › plugins.updater`) | Lengkap: `check`/`download`/`install`/`shutdown_before_install`/`state_snapshot`; endpoint menunjuk `Raka-Mahendra/sphinx` (bukan Hydra) + `pubkey` minisign + `installMode: passive`           | `cargo check` bersih; `tauri dev` boot tanpa error plugin updater                                | E2E update **belum dijalankan**: belum ada tag rilis dibangun/dipublikasikan; jalur `v0.0.1→v0.0.2` (unduh+pasang tanpa file terkunci, tanpa proses tersisa) **belum terbukti**. Kecocokan `pubkey` di `tauri.conf.json` dengan `TAURI_SIGNING_PRIVATE_KEY` riil **belum divalidasi**. |
+| `src-tauri/src/updater.rs` (+ `src-tauri/src/sidecar/rpc.rs`, `src/main/services/update-manager.ts`, `tauri.conf.json › plugins.updater`) | Lengkap: `check`/`download`/`install`/`shutdown_before_install`/`state_snapshot`; endpoint menunjuk `rakamhndra/sphinx` (bukan Hydra) + `pubkey` minisign + `installMode: passive`              | `cargo check` bersih; `tauri dev` boot tanpa error plugin updater                                | E2E update **belum dijalankan**: belum ada tag rilis dibangun/dipublikasikan; jalur `v0.0.1→v0.0.2` (unduh+pasang tanpa file terkunci, tanpa proses tersisa) **belum terbukti**. Kecocokan `pubkey` di `tauri.conf.json` dengan `TAURI_SIGNING_PRIVATE_KEY` riil **belum divalidasi**. |
 | `.github/workflows/tauri-release.yml`                                                                                                     | Lengkap: build → draft → publish; gerbang versi (`bump-version.mjs --check`); `signCommand` Authenticode (no-op tanpa secret); signing minisign via secret; generate `latest.json`+`SHA256SUMS` | YAML valid (js-yaml); struktur job benar; `bump-version.mjs --check v0.1.0` lulus                | Workflow **belum pernah dijalankan** (tidak ada tag push; push ditahan). Interaksi minisign+Authenticode, penamaan artefak, draft→publish di runner nyata **belum terbukti**.                                                                                                          |
 | `src-tauri/src/tray.rs` (+ `src/sidecar/entry.ts` handler `tray-click`/`tray-event`)                                                      | Lengkap: menu dibangun dari model sidecar, `tray::register_menu_handler` di `setup`                                                                                                             | `cargo check` bersih; `tauri dev` boot (tray dibuat di setup tanpa crash)                        | Kehadiran/visual tray dan klik menu **belum diverifikasi** di sesi dev (tidak di-screenshot); checklist §6.1 (taskbar/Start Menu/ARP) belum di mesin bersih.                                                                                                                           |
 | `src/main/deep-link.ts` + `src-tauri/src/platform.rs` (`register_deep_links`) + `tauri.conf.json › plugins.deep-link`                     | Lengkap: skema `sphinx` terdaftar; Rust meneruskan `control deep-link`/`second-instance` ke sidecar; `handleDeepLinkPath`/`handleSecondInstance` menangani                                      | `cargo check` bersih; `tauri dev` boot (skema terdaftar, setup tanpa crash)                      | Klik tautan `sphinx://run` nyata **belum diuji**; single-instance + replay URL belum dieksekusi. Capability `deep-link:allow-*` tidak eksplisit di `capabilities/default.json` (penanganan skema di Rust, bukan webview) — perlu konfirmasi.                                           |
@@ -985,13 +985,13 @@ di worktree yang sama: `yarn test:crash` 34/34 dan `yarn test:torrent` 4/4 tanpa
 
 ### Bukti CI
 
-| Run                                                                             | Commit                    | Hasil                                                                                                                           |
-| ------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| [46124329629](https://github.com/Raka-Mahendra/sphinx/actions/runs/46124329629) | `9d4c16a3`                | **Semua hijau**: `lint` (Ubuntu, `yarn test` penuh), `rust (ubuntu-latest)`, `rust (windows-latest)`, `js-windows`              |
-| [46123533350](https://github.com/Raka-Mahendra/sphinx/actions/runs/46123533350) | `cfb862a3`                | `lint` dan `js-windows` hijau (termasuk `Windows-sensitive tests`); job Rust gagal di langkah staging yang masih memakai `bash` |
-| [46123533365](https://github.com/Raka-Mahendra/sphinx/actions/runs/46123533365) | `cfb862a3`                | `Text Integrity` hijau                                                                                                          |
-| [46121282629](https://github.com/Raka-Mahendra/sphinx/actions/runs/46121282629) | `1b04105f`                | Run diagnostik pertama: commitlint dan tiga job Rust gagal, memperlihatkan penyebab sebenarnya                                  |
-| [45978830327](https://github.com/Raka-Mahendra/sphinx/actions/runs/45978830327) | `e4239c55` (tag `v0.1.0`) | Satu-satunya run rilis; gagal di `Build the bundle`, langkah yang membutuhkan kunci signing                                     |
+| Run                                                                          | Commit                    | Hasil                                                                                                                           |
+| ---------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| [46124329629](https://github.com/rakamhndra/sphinx/actions/runs/46124329629) | `9d4c16a3`                | **Semua hijau**: `lint` (Ubuntu, `yarn test` penuh), `rust (ubuntu-latest)`, `rust (windows-latest)`, `js-windows`              |
+| [46123533350](https://github.com/rakamhndra/sphinx/actions/runs/46123533350) | `cfb862a3`                | `lint` dan `js-windows` hijau (termasuk `Windows-sensitive tests`); job Rust gagal di langkah staging yang masih memakai `bash` |
+| [46123533365](https://github.com/rakamhndra/sphinx/actions/runs/46123533365) | `cfb862a3`                | `Text Integrity` hijau                                                                                                          |
+| [46121282629](https://github.com/rakamhndra/sphinx/actions/runs/46121282629) | `1b04105f`                | Run diagnostik pertama: commitlint dan tiga job Rust gagal, memperlihatkan penyebab sebenarnya                                  |
+| [45978830327](https://github.com/rakamhndra/sphinx/actions/runs/45978830327) | `e4239c55` (tag `v0.1.0`) | Satu-satunya run rilis; gagal di `Build the bundle`, langkah yang membutuhkan kunci signing                                     |
 
 Log mentah job memerlukan autentikasi, jadi diagnosis dilakukan dengan
 mereproduksi lingkungan CI secara lokal: worktree bersih di `HEAD`, tanpa `out/`,
@@ -1126,7 +1126,7 @@ dan menjalankan `tauri-signing-smoke.yml` sekali. Sesi ini melakukan verifikasi
 
 | Field          | Nilai                                                                                              |
 | -------------- | -------------------------------------------------------------------------------------------------- |
-| Run            | `46136034410` — <https://github.com/Raka-Mahendra/sphinx/actions/runs/46136034410>                 |
+| Run            | `46136034410` — <https://github.com/rakamhndra/sphinx/actions/runs/46136034410>                    |
 | Commit         | `7e911a7b174179930c388970cc73407a79765936`                                                         |
 | Event / branch | `workflow_dispatch` / `sphinx/main`                                                                |
 | Hasil          | `success`, 15m14s, `windows-latest`, Node `v22.21.0`, Rust `stable`                                |
@@ -1167,7 +1167,7 @@ menghapus repository-level `TAURI_SIGNING_PRIVATE_KEY`; agen hanya memicu run,
 
 | Pemeriksaan                   | Hasil sebelum Fase 3.1      | Hasil setelah Fase 3.1                                                          |
 | ----------------------------- | --------------------------- | ------------------------------------------------------------------------------- |
-| `required_reviewers`          | Tidak ada                   | Ada — `Raka-Mahendra`, rule `74346483`, `prevent_self_review: false`            |
+| `required_reviewers`          | Tidak ada                   | Ada — `rakamhndra`, rule `74346483`, `prevent_self_review: false`               |
 | `can_admins_bypass`           | `true`                      | `true` (belum diubah; direkomendasikan dimatikan)                               |
 | Deployment branch policy      | `sphinx/main` + tag `v*`    | Tetap `sphinx/main` + tag `v*`                                                  |
 | Environment secret            | `TAURI_SIGNING_PRIVATE_KEY` | Tetap ada                                                                       |
@@ -1181,11 +1181,11 @@ sumber kunci selama run adalah secret environment.
 
 | Field            | Nilai                                                                                                             |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Run              | `46140835609` — <https://github.com/Raka-Mahendra/sphinx/actions/runs/46140835609>                                |
+| Run              | `46140835609` — <https://github.com/rakamhndra/sphinx/actions/runs/46140835609>                                   |
 | Commit           | `7e911a7b174179930c388970cc73407a79765936` (sama dengan Run A)                                                    |
 | Gate             | Deployment `8128805177`: `waiting` 11:38:35Z → `queued` 12:16:45Z → `in_progress` 12:16:48Z → `success` 12:32:23Z |
 | Menunggu setuju  | **±38 menit**; job berstatus `waiting` dan tidak ada langkah build yang berjalan                                  |
-| Penyetuju        | `Raka-Mahendra` (agen memicu, tidak menyetujui)                                                                   |
+| Penyetuju        | `rakamhndra` (agen memicu, tidak menyetujui)                                                                      |
 | Hasil            | `success`, 53m52s (termasuk 38 menit menunggu)                                                                    |
 | Installer        | `sphinx-launcher_0.1.0_x64-setup.exe`, **61.811.503** byte                                                        |
 | SHA-256          | `e00e6fe6d9539d628d605c524bce65d3a5cd092ae7332a8bb279a2ed7e2e0802`                                                |
@@ -1221,7 +1221,7 @@ non-publikasi. Tidak ada release, tag, atau instalasi yang dijalankan.
 
 | Pemeriksaan                   | Hasil                                                                                                 |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Proteksi `release-signing`    | `required_reviewers` (`Raka-Mahendra`, rule `74346483`) + `branch_policy`; bypass admin `true`        |
+| Proteksi `release-signing`    | `required_reviewers` (`rakamhndra`, rule `74346483`) + `branch_policy`; bypass admin `true`           |
 | Secret environment            | hanya `TAURI_SIGNING_PRIVATE_KEY`; repository hanya `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`         |
 | Smoke Run B `46140835609`     | `success`; deployment `8128805177` `waiting` 11:38:35Z → `queued` 12:16:45Z → `success` 12:32:23Z     |
 | `sphinx/main` protected?      | **Tidak** — 404, `rulesets: []`                                                                       |

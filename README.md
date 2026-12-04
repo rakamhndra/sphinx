@@ -11,9 +11,9 @@
   <strong>A desktop launcher for your game library and downloads. The shell is Rust and Tauri, the application logic runs in a Node.js sidecar, and libtorrent handles the torrents.</strong>
 </p>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/Raka-Mahendra/sphinx/lint.yml?label=CI)](https://github.com/Raka-Mahendra/sphinx/actions/workflows/lint.yml)
-[![release](https://img.shields.io/github/v/release/Raka-Mahendra/sphinx?include_prereleases&label=release)](https://github.com/Raka-Mahendra/sphinx/releases)
-[![license](https://img.shields.io/github/license/Raka-Mahendra/sphinx?label=license)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/rakamhndra/sphinx/lint.yml?label=CI)](https://github.com/rakamhndra/sphinx/actions/workflows/lint.yml)
+[![release](https://img.shields.io/github/v/release/rakamhndra/sphinx?include_prereleases&label=release)](https://github.com/rakamhndra/sphinx/releases)
+[![license](https://img.shields.io/github/license/rakamhndra/sphinx?label=license)](LICENSE)
 
 <img src="./docs/screenshots/home.png" alt="Sphinx Launcher home screen with the featured game and the Hot now shelf" />
 
@@ -21,7 +21,7 @@
 
 ## Alpha 0.1
 
-The [v0.1.0 release](https://github.com/Raka-Mahendra/sphinx/releases/tag/v0.1.0) is the first public build. It runs on Windows x64 and covers the core loop: browse the catalogue, open a game page, add it to your library, and download it. Expect rough edges, and read [Limitations in v1](#limitations-in-v1) before you install.
+The [v0.1.0 release](https://github.com/rakamhndra/sphinx/releases/tag/v0.1.0) is the first public build. It runs on Windows x64 and covers the core loop: browse the catalogue, open a game page, add it to your library, and download it. Expect rough edges, and read [Limitations in v1](#limitations-in-v1) before you install.
 
 ## About the project
 
@@ -31,7 +31,7 @@ It started as a fork of Hydra Launcher. The interface and the download logic com
 
 ## Install
 
-Download `sphinx-launcher_0.1.0_x64-setup.exe` from [Releases](https://github.com/Raka-Mahendra/sphinx/releases/latest) and run it. The installer is per-user and needs no administrator rights.
+Download `sphinx-launcher_0.1.0_x64-setup.exe` from [Releases](https://github.com/rakamhndra/sphinx/releases/latest) and run it. The installer is per-user and needs no administrator rights.
 
 The installer is not Authenticode signed. On first run Windows SmartScreen shows "Windows protected your PC"; choose **More info**, then **Run anyway**. That warning is expected for an unsigned publisher, not a sign of damage. See [Windows SmartScreen and code signing](#windows-smartscreen-and-code-signing) if you want to know what signing would change.
 

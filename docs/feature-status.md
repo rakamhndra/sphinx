@@ -109,7 +109,7 @@ this build.
 ### 3.5 Release and quality
 
 - CI is green on the repository's default branch: `Lint` run
-  [46124329629](https://github.com/Raka-Mahendra/sphinx/actions/runs/46124329629)
+  [46124329629](https://github.com/rakamhndra/sphinx/actions/runs/46124329629)
   on `9d4c16a3` — `lint` (full `yarn test` on Ubuntu), `rust (ubuntu-latest)`,
   `rust (windows-latest)` and `js-windows` all succeed. Before that run no
   workflow had ever executed for a push to `sphinx/main`: `lint.yml` and
@@ -120,8 +120,8 @@ this build.
   secret exists **only** in the `release-signing` environment scope; the
   repository-level copy was deleted. A CI-built **signed artifact** now exists —
   Smoke Runs
-  [46136034410](https://github.com/Raka-Mahendra/sphinx/actions/runs/46136034410)
-  and [46140835609](https://github.com/Raka-Mahendra/sphinx/actions/runs/46140835609)
+  [46136034410](https://github.com/rakamhndra/sphinx/actions/runs/46136034410)
+  and [46140835609](https://github.com/rakamhndra/sphinx/actions/runs/46140835609)
   both built and signed the real installer — but no CI-built signed **release**
   has been published; the public 0.1.0 assets were uploaded outside the failed
   workflow run, and their bundled `node.exe` is v24.22.1, not the CI-pinned
@@ -136,7 +136,7 @@ this build.
   `96C5E41CD0651543`. "GitHub Actions can sign" is proven.
 - Both signing jobs run in the `release-signing` GitHub Environment. The
   environment has deployment branches/tags `sphinx/main` and `v*` **and a
-  required reviewer** (`Raka-Mahendra`, `prevent_self_review: false`), and Smoke
+  required reviewer** (`rakamhndra`, `prevent_self_review: false`), and Smoke
   Run B proved the gate engages. The repository-level secret is gone, so the
   environment secret is the proven key source. Still open: `can_admins_bypass` is
   `true` and `sphinx/main` has no branch protection (`docs/release.md` §§11–12).

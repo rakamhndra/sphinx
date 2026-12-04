@@ -28,7 +28,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const PRODUCTION = {
   identifier: "com.sphinxlauncher.app",
   endpoint:
-    "https://github.com/Raka-Mahendra/sphinx/releases/latest/download/latest.json",
+    "https://github.com/rakamhndra/sphinx/releases/latest/download/latest.json",
   pubkey:
     "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk2QzVFNDFDRDA2NTE1NDMKUldSREZXWFFIT1RGbGg1ZDVHMkc5WGVvNEN3Mlk4dFZySGhZNURSMklpcGppdzZYa0hycmp0cVMK",
 };

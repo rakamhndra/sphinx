@@ -36,7 +36,7 @@ describe("buildManifest", () => {
 
     assert.equal(
       manifest.platforms[PLATFORM].url,
-      "https://github.com/Raka-Mahendra/sphinx/releases/download/v0.1.0/sphinx-launcher-0.1.0-setup.exe"
+      "https://github.com/rakamhndra/sphinx/releases/download/v0.1.0/sphinx-launcher-0.1.0-setup.exe"
     );
   });
 

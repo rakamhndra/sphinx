@@ -5,7 +5,7 @@
 - **Status:** **BLOCKED** for the real `0.1.0 → next` upgrade. No disposable Windows
   machine exists, and no non-publishing update channel exists yet. The parts that
   could be proven without either are recorded below and marked separately.
-- **Issue:** [#2](https://github.com/Raka-Mahendra/sphinx/issues/2) remains open.
+- **Issue:** [#2](https://github.com/rakamhndra/sphinx/issues/2) remains open.
 
 The rule for this document: an `Actual Result` is only written after it was
 observed. Everything not executed is `NOT TESTED`, not "expected to pass".
@@ -18,7 +18,7 @@ observed. Everything not executed is `NOT TESTED`, not "expected to pass".
 | -------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Shell commands | `src-tauri/src/updater.rs`                       | `check` → `download` → `install`, plus a phase snapshot. Only the shell may install.                                                                                                           |
 | Plugin         | `tauri-plugin-updater` **2.14.1** (`Cargo.lock`) | Reads `plugins.updater.endpoints`, compares manifest `version`, verifies the minisign signature and downloads the artifact.                                                                    |
-| Endpoint       | `src-tauri/tauri.conf.json`                      | `https://github.com/Raka-Mahendra/sphinx/releases/latest/download/latest.json` — a single, hard-coded HTTPS endpoint. There is **no** runtime/env override in this codebase.                   |
+| Endpoint       | `src-tauri/tauri.conf.json`                      | `https://github.com/rakamhndra/sphinx/releases/latest/download/latest.json` — a single, hard-coded HTTPS endpoint. There is **no** runtime/env override in this codebase.                      |
 | Trust anchor   | same file                                        | `plugins.updater.pubkey` (key ID `96C5E41CD0651543`). Rotating it breaks existing installs.                                                                                                    |
 | Sidecar client | `src/main/services/update-manager.ts`            | `checkForUpdates()` calls `updater.check`, emits `update-available`, then **immediately** calls `updater.download` and emits `update-downloaded`. The user only clicks "restart to install".   |
 | Install        | `updater.rs::install`                            | Calls `Update::install(bytes)`. On Windows the plugin spawns the NSIS installer and exits the process.                                                                                         |

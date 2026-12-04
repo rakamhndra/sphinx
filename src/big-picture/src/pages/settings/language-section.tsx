@@ -18,7 +18,7 @@ interface LanguageSectionProps {
   className?: string;
 }
 
-const GITHUB_REPOSITORY_URL = "https://github.com/Raka-Mahendra/sphinx";
+const GITHUB_REPOSITORY_URL = "https://github.com/rakamhndra/sphinx";
 
 export function LanguageSection({ className }: Readonly<LanguageSectionProps>) {
   const userPreferences = useUserPreferences();

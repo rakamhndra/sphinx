@@ -4,7 +4,7 @@
 - **Phase:** Track A, Phase 4.1 (Tahap 4.1)
 - **Status:** **UPDATER VALIDATION VERIFIED** at the harness/verifier level.
   App-level install/restart remains **BLOCKED** (see §4).
-- **Issue:** [#2](https://github.com/Raka-Mahendra/sphinx/issues/2) remains open.
+- **Issue:** [#2](https://github.com/rakamhndra/sphinx/issues/2) remains open.
 - **Runner:** `scripts/updater-matrix.mjs` against the signed Smoke Run B
   artifact (`sphinx-launcher_0.1.0_x64-setup.exe`, run `46140835609`).
 

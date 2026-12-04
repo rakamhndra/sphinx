@@ -34,7 +34,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-const REPO = "Raka-Mahendra/sphinx";
+const REPO = "rakamhndra/sphinx";
 const RELEASE_BASE = `https://github.com/${REPO}/releases/download`;
 
 /** Only Windows ships for now; Linux follows in Fase 9. */

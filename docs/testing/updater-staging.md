@@ -6,7 +6,7 @@
   automated. It does **not** by itself perform an upgrade; the real
   `0.1.0 → 0.1.1` upgrade stays **BLOCKED** (see
   [updater-e2e.md](./updater-e2e.md)).
-- **Issue:** [#2](https://github.com/Raka-Mahendra/sphinx/issues/2) remains open.
+- **Issue:** [#2](https://github.com/rakamhndra/sphinx/issues/2) remains open.
 
 This document describes the test-only infrastructure added in Phase 4.1. The rule
 for every claim here: `VERIFIED` means an automated run produced the output shown;

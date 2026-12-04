@@ -84,7 +84,7 @@ key" after ~15 minutes. That preflight checks presence only; the first real
 proof of the secret is a signed build.
 
 The one release run that exists,
-[45978830327](https://github.com/Raka-Mahendra/sphinx/actions/runs/45978830327)
+[45978830327](https://github.com/rakamhndra/sphinx/actions/runs/45978830327)
 (tag `v0.1.0`, commit `e4239c55`), failed at `Build the bundle` — the step that
 signs the updater artefact — which is **consistent with** a signing failure but
 not proof of one: the job's sole failure annotation is
@@ -106,13 +106,13 @@ bytes, and the global signature) and was run against the published `v0.1.0`
 installer: `signature_ok`, `global_signature_ok` and `manifest.ok` are all
 `true`, with key ID `96C5E41CD0651543`. That validated the algorithm and the keypair. The smoke workflow has now **run twice**:
 
-- [Run 46136034410](https://github.com/Raka-Mahendra/sphinx/actions/runs/46136034410)
+- [Run 46136034410](https://github.com/rakamhndra/sphinx/actions/runs/46136034410)
   (Smoke Run A) on `7e911a7b1` built and signed the real 61,810,811-byte
   installer; its `signature-verification.json` reports `signature_ok`,
   `global_signature_ok` and `manifest.ok` all `true` with key ID
   `96C5E41CD0651543`; the artifact re-verifies independently. At that point
   `release-signing` had no reviewer and a repository-level secret still existed.
-- [Run 46140835609](https://github.com/Raka-Mahendra/sphinx/actions/runs/46140835609)
+- [Run 46140835609](https://github.com/rakamhndra/sphinx/actions/runs/46140835609)
   (Smoke Run B) on the same commit stayed `waiting` ~38 minutes for the owner's
   approval, then built and signed a 61,811,503-byte installer that independently
   re-verifies (`ok: true`, key ID `96C5E41CD0651543`). With the repository secret

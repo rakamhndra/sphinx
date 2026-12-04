@@ -35,7 +35,7 @@ jobs:
   # `contents: write` but never receive the signing key.
   # ---------------------------------------------------------------------------
   build:
-    if: github.repository == 'Raka-Mahendra/sphinx'
+    if: github.repository == 'rakamhndra/sphinx'
     name: Build (${{ matrix.target }})
     # Approval gate before any signing-capable step runs.
     environment:
@@ -208,7 +208,7 @@ jobs:
   # Draft release. Everything is built and signed before this job runs.
   # ---------------------------------------------------------------------------
   draft:
-    if: github.repository == 'Raka-Mahendra/sphinx'
+    if: github.repository == 'rakamhndra/sphinx'
     name: Draft the release
     needs: build
     permissions:
@@ -280,7 +280,7 @@ jobs:
   # One job publishes, after every platform is on the draft.
   # ---------------------------------------------------------------------------
   publish:
-    if: github.repository == 'Raka-Mahendra/sphinx'
+    if: github.repository == 'rakamhndra/sphinx'
     name: Publish the release
     needs: draft
     permissions:

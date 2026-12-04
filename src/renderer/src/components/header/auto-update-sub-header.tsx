@@ -6,7 +6,7 @@ import "./auto-update-header.scss";
 import type { AppUpdaterEvent } from "@types";
 
 export const releasesPageUrl =
-  "https://github.com/Raka-Mahendra/sphinx/releases/latest";
+  "https://github.com/rakamhndra/sphinx/releases/latest";
 
 export function AutoUpdateSubHeader() {
   const [isReadyToInstall, setIsReadyToInstall] = useState(false);

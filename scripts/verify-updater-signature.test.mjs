@@ -249,7 +249,7 @@ describe("verifyManifest", () => {
     platforms: {
       [PLATFORM]: {
         signature: fixture.wrappedSignature,
-        url: `https://github.com/Raka-Mahendra/sphinx/releases/download/v0.1.0/${basename}`,
+        url: `https://github.com/rakamhndra/sphinx/releases/download/v0.1.0/${basename}`,
       },
     },
   };
