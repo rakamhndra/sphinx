@@ -11,7 +11,7 @@ Dua keping itu adalah dua potong teka-teki — penjaga, bukan piramida.
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Mark (bentuk dasar)** | Disediakan oleh pemilik proyek, Raka Mahendra — dibuat dengan alat AI lain (Claude), disimpan di `Dokumen/Logo Sphinx/C/`. Mark itu **tidak digambar ulang** di sini. |
 | **Kit produksi**        | Dikerjakan oleh agen AI memakai skill `logo-design` (WorkBuddy): pembersihan file, audit, varian, raster, ikon web, dan dokumen ini.                                  |
-| **Skill**               | `C:\Users\Raka Mahendra\.workbuddy-ai\skills\logo-design\SKILL.md`                                                                                                    |
+| **Skill**               | `C:\Users\rakamhndra\.workbuddy-ai\skills\logo-design\SKILL.md`                                                                                                       |
 | **Tanggal**             | 23 Oktober 2026                                                                                                                                                       |
 
 **Pernyataan tidak menyalin:** mark ini bukan salinan, trace, atau turunan dari logo mana pun di pustaka

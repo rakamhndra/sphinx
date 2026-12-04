@@ -17,6 +17,9 @@ introduced by the Sphinx migration.
 > `windows-latest`, and `rust (windows-latest)` passes fmt, clippy, tests and the release
 > check. That is the first time any of this ran on a real Windows runner.
 
+> **Profil Windows:** path di dokumen ini sudah disesuaikan ke profil saat ini `C:\Users\rakamhndra`.
+> Log mentah di `docs/evidence/` sengaja dipertahankan apa adanya dengan nama profil lama.
+
 ## Summary
 
 Full `src` test suite on this machine (Fase 1 branch `sphinx/main`), excluding
@@ -50,7 +53,7 @@ independent of all Fase 1 changes.
 
 - Baseline tag: `baseline-hydra`
 - Commit: `be492f5e3fc4a37c55d7df2b07faf5f9565c84dd`
-- Worktree: `C:\Users\Raka Mahendra\Dokumen\Projects\sphinx-baseline-hydra` (detached HEAD)
+- Worktree: `C:\Users\rakamhndra\Dokumen\Projects\sphinx-baseline-hydra` (detached HEAD)
 - `node_modules` junctioned to the working checkout so both runs use identical dependencies.
 
 Command:
@@ -103,19 +106,19 @@ Creating symlinks on Windows requires Developer Mode or elevation. The test fixt
 
 The code under test produces host-native Windows paths (`C:\home\user`, `\mnt\steam\...`,
 `nested\Game.NES`) while the tests expect POSIX-style paths, or Windows canonicalises the
-user profile differently (`RAKAMA~1` vs `Raka Mahendra`, and `fs.realpath` casing).
+user profile differently (`RAKAMH~1` vs `rakamhndra`, and `fs.realpath` casing).
 
-| Test file:line                                      | Test name                                                        | Actual vs expected                                      |
-| --------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------- |
-| `cloud-save/custom-path.test.ts:235:5`              | canonicalizes an existing selected directory                     | `C:/Users/Raka Mahendra/...` vs `C:/Users/RAKAMA~1/...` |
-| `cloud-save/retroarch-save-config.test.ts:15:5`     | resolves content and sorted save directories                     | `C:\home\user\saves\mGBA` vs `\home\user\saves\mGBA`    |
-| `cloud-save/retroarch-save-config.test.ts:36:5`     | (path resolution)                                                | separator difference                                    |
-| `cloud-save/retroarch-save-config.test.ts:140:5`    | (path resolution)                                                | separator difference                                    |
-| `retroarch/retroarch-config-paths.test.ts:6:5`      | finds the macOS config subfolder for standalone and Steam builds | `darwin` candidate built with Windows separators        |
-| `retroarch/rom-archive.test.ts:98:5`                | reads a real zip archive without extracting files                | `nested\Game [USA] é.NES` vs `nested/Game [USA] é.NES`  |
-| `retroarch/rom-archive.test.ts:98:5`                | reads a real 7z archive without extracting files                 | same separator difference                               |
-| `steam-integration/steam-installation.test.ts:64:1` | derives the Steam Proton prefix from the app installation        | `\mnt\steam\...\pfx` vs `/mnt/steam/.../pfx`            |
-| `wine.test.ts:46:5`                                 | resolves the active profile from user.reg                        | `C:\Users\RAKAMA~1\...` vs `C:\Users\Raka Mahendra\...` |
+| Test file:line                                      | Test name                                                        | Actual vs expected                                     |
+| --------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------ |
+| `cloud-save/custom-path.test.ts:235:5`              | canonicalizes an existing selected directory                     | `C:/Users/rakamhndra/...` vs `C:/Users/RAKAMH~1/...`   |
+| `cloud-save/retroarch-save-config.test.ts:15:5`     | resolves content and sorted save directories                     | `C:\home\user\saves\mGBA` vs `\home\user\saves\mGBA`   |
+| `cloud-save/retroarch-save-config.test.ts:36:5`     | (path resolution)                                                | separator difference                                   |
+| `cloud-save/retroarch-save-config.test.ts:140:5`    | (path resolution)                                                | separator difference                                   |
+| `retroarch/retroarch-config-paths.test.ts:6:5`      | finds the macOS config subfolder for standalone and Steam builds | `darwin` candidate built with Windows separators       |
+| `retroarch/rom-archive.test.ts:98:5`                | reads a real zip archive without extracting files                | `nested\Game [USA] é.NES` vs `nested/Game [USA] é.NES` |
+| `retroarch/rom-archive.test.ts:98:5`                | reads a real 7z archive without extracting files                 | same separator difference                              |
+| `steam-integration/steam-installation.test.ts:64:1` | derives the Steam Proton prefix from the app installation        | `\mnt\steam\...\pfx` vs `/mnt/steam/.../pfx`           |
+| `wine.test.ts:46:5`                                 | resolves the active profile from user.reg                        | `C:\Users\RAKAMH~1\...` vs `C:\Users\rakamhndra\...`   |
 
 (The two `rom-archive.test.ts:98:5` entries are two distinct tests declared at the same
 line; the counter reports both.)

@@ -28,16 +28,16 @@ diubah.
 
 ## Baseline
 
-| Item                                     | Nilai                                                    | Bukti                                                  |
-| ---------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
-| Versi paket upstream                     | `4.1.6`                                                  | `package.json` di clone dan direktori kerja            |
-| Clone upstream                           | `C:\Users\Raka Mahendra\Dokumen\Projects\hydra-baseline` | `git clone https://github.com/hydralauncher/hydra.git` |
-| HEAD upstream saat clone                 | `a47faed2786b519d0e7579386b5f7c17f8b6a2cb` (2026-10-22)  | `git rev-parse HEAD`                                   |
-| Tag upstream `v4.1.6`                    | `5e5dbcc77fe2638daa7e5365cdafdd6cda3f85fb`               | `git rev-parse v4.1.6`                                 |
-| Commit yang cocok dengan direktori kerja | `be492f5e3fc4a37c55d7df2b07faf5f9565c84dd` (2026-10-20)  | diff clone `be492f5` vs direktori kerja                |
-| Tag lokal `baseline-hydra`               | `be492f5e3fc4a37c55d7df2b07faf5f9565c84dd`               | `git rev-parse baseline-hydra`                         |
-| Branch kerja                             | `sphinx/main`                                            | `git branch --show-current`                            |
-| Remote upstream                          | `https://github.com/hydralauncher/hydra.git`             | `git remote -v`                                        |
+| Item                                     | Nilai                                                        | Bukti                                                  |
+| ---------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------ |
+| Versi paket upstream                     | `4.1.6`                                                      | `package.json` di clone dan direktori kerja            |
+| Clone upstream                           | `C:\Users\rakamhndra\Dokumen\Projects\Sphinx\hydra-baseline` | `git clone https://github.com/hydralauncher/hydra.git` |
+| HEAD upstream saat clone                 | `a47faed2786b519d0e7579386b5f7c17f8b6a2cb` (2026-10-22)      | `git rev-parse HEAD`                                   |
+| Tag upstream `v4.1.6`                    | `5e5dbcc77fe2638daa7e5365cdafdd6cda3f85fb`                   | `git rev-parse v4.1.6`                                 |
+| Commit yang cocok dengan direktori kerja | `be492f5e3fc4a37c55d7df2b07faf5f9565c84dd` (2026-10-20)      | diff clone `be492f5` vs direktori kerja                |
+| Tag lokal `baseline-hydra`               | `be492f5e3fc4a37c55d7df2b07faf5f9565c84dd`                   | `git rev-parse baseline-hydra`                         |
+| Branch kerja                             | `sphinx/main`                                                | `git branch --show-current`                            |
+| Remote upstream                          | `https://github.com/hydralauncher/hydra.git`                 | `git remote -v`                                        |
 
 ### Catatan pemilihan baseline
 
@@ -56,7 +56,7 @@ diubah.
 Perintah:
 
 ```powershell
-git diff --no-index --stat -- "C:\Users\Raka Mahendra\Dokumen\Projects\hydra-be492f5" "C:\Users\Raka Mahendra\Dokumen\Projects\sphinx"
+git diff --no-index --stat -- "C:\Users\rakamhndra\Dokumen\Projects\Sphinx\hydra-be492f5" "C:\Users\rakamhndra\Dokumen\Projects\Sphinx\sphinx"
 ```
 
 Hasil:
@@ -78,7 +78,7 @@ Tidak ada perbedaan kode aplikasi, konfigurasi, aset, atau native module terhada
 | Yarn                             | `1.22.22`                                          | `corepack yarn --version`                           |
 | Git                              | `2.55.0.windows.5`                                 | `git --version`                                     |
 | Visual Studio 2022 / Build Tools | tidak ada                                          | `Test-Path` untuk kedua lokasi = `False`            |
-| Rust / Cargo                     | tidak ada                                          | `C:\Users\Raka Mahendra\.cargo\bin` = `False`       |
+| Rust / Cargo                     | tidak ada                                          | `C:\Users\rakamhndra\.cargo\bin` = `False`          |
 | Python                           | `3.14` (user install)                              | `where.exe python`                                  |
 
 Implikasi: `hydra-native.node` tidak dapat dikompilasi dari sumber di mesin ini
@@ -111,7 +111,7 @@ dapat dijangkau.
 Heap default Node gagal dengan
 `FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory`
 dan exit code 134 pada percobaan sebelumnya (log:
-`C:\Users\Raka Mahendra\AppData\Local\Temp\opencode\electron-typecheck-build.log`).
+`C:\Users\rakamhndra\AppData\Local\Temp\opencode\electron-typecheck-build.log`).
 
 Dengan `NODE_OPTIONS=--max-old-space-size=4096`:
 

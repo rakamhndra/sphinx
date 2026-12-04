@@ -147,14 +147,14 @@ jenis itu.
 
 ### Catatan lingkungan (penting)
 
-Repo ada di `C://Users//Raka Mahendra\Dokumen\Projects\sphinx` — **path mengandung spasi**. Dua hal:
+Repo ada di `C:\Users\rakamhndra\Dokumen\Projects\Sphinx\sphinx`. Profil Windows saat verifikasi dulu mengandung spasi; setelah profil di-rename, path repo tidak lagi mengandung spasi. Dua temuan saat verifikasi:
 
 1. **Toolchain.** Mesin ini tidak punya MSVC Build Tools (prasyarat resmi Tauri untuk Windows), dan
    penginstalannya butuh elevasi UAC yang tidak tersedia di sesi agen. Verifikasi Rust memakai toolchain
    GNU portable (MinGW-w64 UCRT + `stable-x86_64-pc-windows-gnu`).
-2. **Spasi di path.** `tauri-winres` memanggil `windres`/`cc1` tanpa mengutip path, jadi build gagal
+2. **Spasi di path (saat itu).** `tauri-winres` memanggil `windres`/`cc1` tanpa mengutip path, jadi build gagal
    langsung di path repo (`cc1.exe: fatal error: Mahendra\Dokumen\...`). Karena itu build dan
-   `yarn tauri dev` dijalankan dari **salinan repo tanpa spasi** (`C://Users//Public//build//sp`, dengan
+   `yarn tauri dev` saat itu dijalankan dari **salinan repo tanpa spasi** (`C://Users//Public//build//sp`, dengan
    `node_modules` di-junction ke aslinya). Isi `src-tauri/` identik dengan yang ada di repo ini.
 
 Artinya: kode, konfigurasi, dan ikon terbukti benar dan berjalan. **Yang belum terbukti** adalah perilaku di
