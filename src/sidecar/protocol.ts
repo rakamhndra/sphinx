@@ -108,6 +108,7 @@ export type ControlMessage =
       url?: string;
       forceBigPicture?: boolean;
     }
+  | { type: "control"; action: "open-big-picture" }
   | { type: "control"; action: "tray-click"; label: string }
   | { type: "control"; action: "tray-event"; label: string }
   | {

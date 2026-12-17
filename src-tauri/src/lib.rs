@@ -157,7 +157,7 @@ pub fn run() {
                 let supervisor = Arc::clone(&supervisor);
                 tauri::async_runtime::spawn(async move {
                     // The supervisor queues this until the sidecar is ready.
-                    supervisor.announce_second_instance(None, true).await;
+                    supervisor.announce_big_picture().await;
                 });
             }
 

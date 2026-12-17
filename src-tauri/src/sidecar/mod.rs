@@ -100,6 +100,7 @@ enum StartupAction {
         url: Option<String>,
         force_big_picture: bool,
     },
+    OpenBigPicture,
 }
 
 impl StartupAction {
@@ -110,6 +111,7 @@ impl StartupAction {
                 url,
                 force_big_picture,
             } => HostMessage::second_instance(url.as_deref(), *force_big_picture),
+            StartupAction::OpenBigPicture => HostMessage::open_big_picture(),
         }
     }
 }
@@ -117,6 +119,24 @@ impl StartupAction {
 /// Drains queued startup controls in arrival order; a second call yields none.
 fn drain_startup_actions(pending: &mut Vec<StartupAction>) -> Vec<StartupAction> {
     std::mem::take(pending)
+}
+
+/// Rebuilds the startup queue after a flush pass.
+///
+/// Returns the remaining queue and whether every attempted write succeeded.
+/// Failed controls go back to the front, ahead of anything queued while the
+/// flush was running, so the next `Ready` retries them in arrival order.
+fn requeue_failed_actions(
+    failed: Vec<StartupAction>,
+    queued: Vec<StartupAction>,
+) -> (Vec<StartupAction>, bool) {
+    if failed.is_empty() {
+        return (queued, true);
+    }
+
+    let mut next = failed;
+    next.extend(queued);
+    (next, false)
 }
 
 pub struct Supervisor {
@@ -568,7 +588,6 @@ impl Supervisor {
                     if inner.generation != generation {
                         return;
                     }
-                    inner.status = SidecarStatus::Ready;
                     inner.last_heartbeat = Some(std::time::Instant::now());
                 }
 
@@ -779,6 +798,25 @@ impl Supervisor {
         }
     }
 
+    /// Opens Big Picture for a cold-start `--big-picture`, without raising or
+    /// focusing `main` the way a second instance does.
+    pub async fn announce_big_picture(&self) {
+        let mut inner = self.inner.lock().await;
+
+        if !inner.ready {
+            inner.pending_startup.push(StartupAction::OpenBigPicture);
+            return;
+        }
+
+        let message = HostMessage::open_big_picture();
+        if let Err(error) = write_message(&mut inner, &message).await {
+            eprintln!(
+                "[supervisor] cannot forward big picture request: {}",
+                error.message
+            );
+        }
+    }
+
     /// Writes controls that were queued before the sidecar reported `ready`,
     /// then marks the sidecar ready so later controls take the direct path.
     ///
@@ -814,23 +852,26 @@ impl Supervisor {
             }
         }
 
-        let all_written = failed.is_empty();
-
-        if !all_written {
-            failed.append(&mut inner.pending_startup);
-            inner.pending_startup = failed;
-        }
+        let (remaining, all_written) =
+            requeue_failed_actions(failed, drain_startup_actions(&mut inner.pending_startup));
+        inner.pending_startup = remaining;
 
         // When a write failed the sidecar is not usable yet: keep queueing new
-        // controls behind the failed ones and let requests wait for the next
-        // `Ready`, which retries the queue.
+        // controls behind the failed ones, leave `ready` and `status` as not
+        // ready, and let the next `Ready` retry the queue.
         inner.ready = all_written;
+        if all_written {
+            inner.status = SidecarStatus::Ready;
+        }
     }
 
     /// Shows the main window after the supervisor gives up, so a launch that
     /// started hidden is not left invisible without a tray.
     fn reveal_main_window(&self) {
         if let Some(window) = self.app.get_webview_window("main") {
+            if let Err(error) = window.unminimize() {
+                eprintln!("[supervisor] cannot restore the main window after giving up: {error}");
+            }
             if let Err(error) = window.show() {
                 eprintln!("[supervisor] cannot show the main window after giving up: {error}");
             }
@@ -1074,5 +1115,57 @@ mod tests {
         );
         assert!(pending.is_empty(), "a drained queue must stay empty");
         assert!(drain_startup_actions(&mut pending).is_empty());
+    }
+
+    #[test]
+    fn queued_open_big_picture_becomes_an_open_big_picture_control() {
+        let action = StartupAction::OpenBigPicture;
+
+        assert!(matches!(
+            action.to_host_message(),
+            HostMessage::Control {
+                action: "open-big-picture",
+                url: None,
+                force_big_picture: None,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn failed_actions_requeue_ahead_of_controls_pushed_meanwhile() {
+        let failed = vec![
+            StartupAction::DeepLink("sphinx://run?shop=steam&objectId=1".to_string()),
+            StartupAction::OpenBigPicture,
+        ];
+        let queued = vec![StartupAction::SecondInstance {
+            url: Some("sphinx://run?shop=steam&objectId=2".to_string()),
+            force_big_picture: false,
+        }];
+
+        let (remaining, all_written) = requeue_failed_actions(failed, queued);
+
+        assert!(!all_written, "a failed write must keep the sidecar unready");
+        assert_eq!(
+            remaining,
+            vec![
+                StartupAction::DeepLink("sphinx://run?shop=steam&objectId=1".to_string()),
+                StartupAction::OpenBigPicture,
+                StartupAction::SecondInstance {
+                    url: Some("sphinx://run?shop=steam&objectId=2".to_string()),
+                    force_big_picture: false,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_flush_without_failures_keeps_only_newly_queued_actions() {
+        let queued = vec![StartupAction::OpenBigPicture];
+
+        let (remaining, all_written) = requeue_failed_actions(Vec::new(), queued);
+
+        assert!(all_written, "no failures means the sidecar is ready");
+        assert_eq!(remaining, vec![StartupAction::OpenBigPicture]);
     }
 }

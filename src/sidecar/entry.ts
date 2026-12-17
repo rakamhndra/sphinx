@@ -312,6 +312,17 @@ rpc.setControlHandler((message) => {
         handleSecondInstance(message.url, message.forceBigPicture === true);
       });
       return;
+    case "open-big-picture":
+      void import("@main/services/window-manager").then(({ WindowManager }) => {
+        WindowManager.openBigPictureWindow().catch((error) => {
+          process.stderr.write(
+            `[sidecar] openBigPictureWindow failed: ${
+              error instanceof Error ? error.message : String(error)
+            }\n`
+          );
+        });
+      });
+      return;
     case "tray-click":
       dispatchTrayClick(getActiveTray(), message.label);
       return;
