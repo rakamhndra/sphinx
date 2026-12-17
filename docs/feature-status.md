@@ -18,22 +18,22 @@ machine that did not have Node, Rust, and Visual Studio.
 
 ## 1. Core
 
-| Feature                                                       | State      | Evidence / gap                                                                                                                                                                     |
-| ------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Catalogue: Home shelves, genre rows, search, sort             | Shipped    | CDP run on v0.1.0; `docs/screenshots/home.png`, `catalogue.png`                                                                                                                    |
-| Catalogue: Steam developer/publisher filter lists (24h cache) | Shipped    | `getCatalogueNames` handler + LevelDB cache; renderer falls back for old preloads                                                                                                  |
-| Game page: screenshots, rating, genres, times to beat, specs  | Shipped    | CDP run; `game-detail.png`                                                                                                                                                         |
-| Library: add, remove, covers, playtime, All/PC/Classics, sort | Shipped    | CDP run (add and remove GTA V); `library.png`                                                                                                                                      |
-| Playtime tracking with a recovery scan after a sidecar crash  | Shipped    | `yarn test:crash` 34/34                                                                                                                                                            |
-| Big Picture in a second window (`#/big-picture`)              | Shipped    | CDP run; `docs/screenshots/big-picture.png`                                                                                                                                        |
-| Interface languages (more than 30) picked from the locale     | Shipped    | `src/locales/`, no test per language                                                                                                                                               |
-| Themes: create, import, edit, delete                          | Shipped    | `src/renderer/src/pages/settings/appearance/`, no end-to-end test                                                                                                                  |
-| Tray icon and menu                                            | Unfinished | `src-tauri/src/tray.rs` builds it; menu clicks never exercised                                                                                                                     |
-| Single instance, `sphinx://run`, `--hidden`, `--big-picture`  | Unfinished | `src-tauri/src/platform.rs`; a real deep-link click never tested                                                                                                                   |
-| Autostart at login, start minimised                           | Unfinished | `compute_startup` and the autostart plugin; clean-machine behaviour not verified                                                                                                   |
-| In-app updater: check, download, install                      | Unfinished | Code path verified offline (`docs/updater-verification.md`); Phase 4.1 adds a staging harness and a 15/15 failure matrix, but the real `0.1.0 → next` install never ran (issue #2) |
-| OS integration: dialogs, clipboard, open URL/folder, keychain | Shipped    | `src-tauri/src/{dialogs,clipboard,shell,keychain}.rs`, unit tests                                                                                                                  |
-| IPC allowlist, strict CSP, restricted `local:` scheme         | Shipped    | `src-tauri/src/ipc/`, `docs/tauri-security.md`                                                                                                                                     |
+| Feature                                                       | State      | Evidence / gap                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Catalogue: Home shelves, genre rows, search, sort             | Shipped    | CDP run on v0.1.0; `docs/screenshots/home.png`, `catalogue.png`                                                                                                                                                                                                          |
+| Catalogue: Steam developer/publisher filter lists (24h cache) | Shipped    | `getCatalogueNames` handler + LevelDB cache; renderer falls back for old preloads                                                                                                                                                                                        |
+| Game page: screenshots, rating, genres, times to beat, specs  | Shipped    | CDP run; `game-detail.png`                                                                                                                                                                                                                                               |
+| Library: add, remove, covers, playtime, All/PC/Classics, sort | Shipped    | CDP run (add and remove GTA V); `library.png`                                                                                                                                                                                                                            |
+| Playtime tracking with a recovery scan after a sidecar crash  | Shipped    | `yarn test:crash` 34/34                                                                                                                                                                                                                                                  |
+| Big Picture in a second window (`#/big-picture`)              | Shipped    | CDP run; `docs/screenshots/big-picture.png`                                                                                                                                                                                                                              |
+| Interface languages (more than 30) picked from the locale     | Shipped    | `src/locales/`, no test per language                                                                                                                                                                                                                                     |
+| Themes: create, import, edit, delete                          | Shipped    | `src/renderer/src/pages/settings/appearance/`, no end-to-end test                                                                                                                                                                                                        |
+| Tray icon and menu                                            | Unfinished | `src-tauri/src/tray.rs` builds it; the sidecar now calls `WindowManager.createSystemTray` at boot and seeds the Windows menu so `tray.create` runs (`src/sidecar/entry.ts`, `src/main/services/window-manager.ts`). Menu clicks still never exercised in a running build |
+| Single instance, `sphinx://run`, `--hidden`, `--big-picture`  | Unfinished | `src-tauri/src/platform.rs`; cold-start deep links and `--big-picture` now queue in the supervisor until the sidecar reports `ready` (`src-tauri/src/sidecar/mod.rs`). A real deep-link click never tested                                                               |
+| Autostart at login, start minimised                           | Unfinished | `compute_startup` and the autostart plugin; clean-machine behaviour not verified                                                                                                                                                                                         |
+| In-app updater: check, download, install                      | Unfinished | Code path verified offline (`docs/updater-verification.md`); Phase 4.1 adds a staging harness and a 15/15 failure matrix, but the real `0.1.0 → next` install never ran (issue #2)                                                                                       |
+| OS integration: dialogs, clipboard, open URL/folder, keychain | Shipped    | `src-tauri/src/{dialogs,clipboard,shell,keychain}.rs`, unit tests                                                                                                                                                                                                        |
+| IPC allowlist, strict CSP, restricted `local:` scheme         | Shipped    | `src-tauri/src/ipc/`, `docs/tauri-security.md`                                                                                                                                                                                                                           |
 
 ## 2. Behind feature flags
 
@@ -59,7 +59,10 @@ call is rejected with `channel_not_allowed` before it reaches the sidecar. See
 ### 3.1 Torrent downloads
 
 The engine, the queue, and the queue persistence are wired. No download has ever
-been run through a packaged build. From `docs/torrent-tauri.md` §6:
+been run through a packaged build. Locally the 14-file `hydra-native/` folder
+passes `yarn check:torrent-resources`, the two unit suites pass 11/11, and
+`yarn test:torrent` passes 4/4 with port 5881 released on exit. From
+`docs/torrent-tauri.md` §6:
 
 | Criterion                                           | State                                                             |
 | --------------------------------------------------- | ----------------------------------------------------------------- |
@@ -105,6 +108,11 @@ this build.
   scan resumes the session but cannot rebuild the gap.
 - Closing the app or running an update while a game is running was designed
   (job object, detached spawn) but not re-tested with this build.
+- Closing the main window does not hide it to the tray. The shell has no
+  `WindowEvent::CloseRequested` hook, and the `preferQuitInsteadOfHiding`
+  preference that decides this lives in the sidecar's LevelDB, so hiding on
+  close needs a sidecar-to-shell state sync (or a new host RPC); left unbuilt
+  rather than widening the fixed four-command IPC surface.
 
 ### 3.5 Release and quality
 
@@ -224,7 +232,7 @@ this build.
 | Item                                  | Count                       |
 | ------------------------------------- | --------------------------- |
 | Feature flags off                     | 5, covering 83 IPC channels |
-| Rust tests                            | 30 pass                     |
+| Rust tests                            | 37 pass                     |
 | Sidecar tests (`yarn test:crash`)     | 34 pass                     |
 | Torrent process tests                 | 4 pass                      |
 | Google Drive tests                    | 43 pass                     |

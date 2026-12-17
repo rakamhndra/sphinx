@@ -67,8 +67,8 @@ What was exercised on Windows 11 with the v0.1.0 build: boot, Home, Catalogue, g
 
 The full inventory, including the parts that are in the tree but unfinished and the parts that are not built at all, is in [`docs/feature-status.md`](./docs/feature-status.md). The short version:
 
-- **Done and exercised:** catalogue, game pages, library, Big Picture, playtime tracking, themes, languages, tray, IPC allowlist.
-- **Done in code, not yet run end to end:** torrent downloads (pause, resume, seeding, partial file selection), cloud saves, the installer for the next version, autostart, deep links.
+- **Done and exercised:** catalogue, game pages, library, Big Picture, playtime tracking, themes, languages, IPC allowlist.
+- **Done in code, not yet run end to end:** torrent downloads (pause, resume, seeding, partial file selection), cloud saves, the installer for the next version, tray icon and menu, autostart, deep links.
 - **Disabled in this build:** every feature that needs Hydra's server, behind five flags, and cloud saves because the binary has no OAuth client.
 - **Not built:** local achievements, Epic without Hydra, Linux, macOS, a portable build, and Authenticode signing.
 
