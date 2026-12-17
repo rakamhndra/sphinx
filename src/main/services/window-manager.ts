@@ -1210,7 +1210,10 @@ export class WindowManager {
           const sortedGames = orderBy(filteredGames, "lastTimePlayed", "desc");
 
           return sortedGames.slice(0, 6);
-        });
+        })
+        // Without the recently-played entries the Open/Quit menu still lets the
+        // tray exist; a locked or corrupt LevelDB at boot must not remove it.
+        .catch(() => []);
 
       const recentlyPlayedGames: Array<MenuItemConstructorOptions | MenuItem> =
         games.map(({ title, executablePath }) => ({

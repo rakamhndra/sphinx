@@ -121,13 +121,6 @@ fn drain_startup_actions(pending: &mut Vec<StartupAction>) -> Vec<StartupAction>
     std::mem::take(pending)
 }
 
-/// Splits a flush outcome into the queue left for the next retry and whether
-/// every attempted write succeeded.
-fn requeue_failed_actions(failed: Vec<StartupAction>) -> (Vec<StartupAction>, bool) {
-    let all_written = failed.is_empty();
-    (failed, all_written)
-}
-
 pub struct Supervisor {
     app: AppHandle,
     config: SidecarConfig,
@@ -344,6 +337,10 @@ impl Supervisor {
     async fn kill_and_reap(&self) {
         let mut child = {
             let mut inner = self.inner.lock().await;
+            // Clear `ready` before awaiting the reap so controls announced in
+            // the meantime queue for the replacement child instead of writing
+            // to the dead one.
+            inner.ready = false;
             inner.stdin.take();
             inner.child.take()
         };
@@ -548,12 +545,25 @@ impl Supervisor {
                         }
                     }
                 }
-                Ok(None) => return,
+                Ok(None) => {
+                    self.mark_child_gone(generation).await;
+                    return;
+                }
                 Err(error) => {
                     eprintln!("[supervisor] cannot read sidecar stdout: {error}");
+                    self.mark_child_gone(generation).await;
                     return;
                 }
             }
+        }
+    }
+
+    /// Marks the sidecar not ready once its stdout closes, when it is still
+    /// the current generation, so controls queue for the replacement child.
+    async fn mark_child_gone(&self, generation: u64) {
+        let mut inner = self.inner.lock().await;
+        if inner.generation == generation {
+            inner.ready = false;
         }
     }
 
@@ -818,11 +828,12 @@ impl Supervisor {
     /// Returns whether every queued write succeeded. Runs after
     /// `announce_windows()` so a window-attached notice reaches the sidecar
     /// first and `handleDeepLinkPath`/`handleSecondInstance` find the adopted
-    /// main window instead of building a second proxy for it. Controls whose
-    /// write fails stay queued for the next `Ready` to retry. A stale `Ready`
-    /// from a previous child returns early so it cannot write into the
-    /// replacement's `stdin` or mark it ready before that child has booted,
-    /// and a shutdown in progress drops the queue instead of acting on it.
+    /// main window instead of building a second proxy for it. If any write
+    /// fails the caller tears the child down, so the whole batch stays queued
+    /// in arrival order for the next `Ready` to replay. A stale `Ready` from a
+    /// previous child returns early so it cannot write into the replacement's
+    /// `stdin` or mark it ready before that child has booted, and a shutdown
+    /// in progress drops the queue instead of acting on it.
     async fn flush_pending_startup(&self, generation: u64) -> bool {
         let mut inner = self.inner.lock().await;
 
@@ -836,34 +847,30 @@ impl Supervisor {
         }
 
         let pending = drain_startup_actions(&mut inner.pending_startup);
-        let mut failed = Vec::new();
+        let mut all_written = true;
 
-        for action in pending {
-            let written = {
-                let message = action.to_host_message();
-                write_message(&mut inner, &message).await
-            };
-
-            if let Err(error) = written {
+        for action in &pending {
+            let message = action.to_host_message();
+            if let Err(error) = write_message(&mut inner, &message).await {
                 eprintln!(
                     "[supervisor] cannot forward queued startup control: {}",
                     error.message
                 );
-                failed.push(action);
+                all_written = false;
+                break;
             }
         }
 
-        let (remaining, all_written) = requeue_failed_actions(failed);
-        inner.pending_startup = remaining;
-
-        // When a write failed the sidecar is not usable yet: keep `ready` and
-        // `status` as not ready and let the next `Ready` retry the queue.
-        inner.ready = all_written;
-        if all_written {
-            inner.status = SidecarStatus::Ready;
+        if !all_written {
+            // The caller kills the child, so even controls written earlier in
+            // this pass may never have been processed; replay the whole batch.
+            inner.pending_startup = pending;
+            return false;
         }
 
-        all_written
+        inner.ready = true;
+        inner.status = SidecarStatus::Ready;
+        true
     }
 
     /// Shows the main window after the supervisor gives up, so a launch that
@@ -1087,7 +1094,7 @@ mod tests {
     }
 
     #[test]
-    fn queued_big_picture_forces_the_big_picture_window() {
+    fn queued_second_instance_forwards_the_big_picture_flag() {
         let action = StartupAction::SecondInstance {
             url: None,
             force_big_picture: true,
@@ -1143,32 +1150,5 @@ mod tests {
                 ..
             }
         ));
-    }
-
-    #[test]
-    fn failed_actions_stay_queued_in_arrival_order() {
-        let failed = vec![
-            StartupAction::DeepLink("sphinx://run?shop=steam&objectId=1".to_string()),
-            StartupAction::OpenBigPicture,
-        ];
-
-        let (remaining, all_written) = requeue_failed_actions(failed);
-
-        assert!(!all_written, "a failed write must keep the sidecar unready");
-        assert_eq!(
-            remaining,
-            vec![
-                StartupAction::DeepLink("sphinx://run?shop=steam&objectId=1".to_string()),
-                StartupAction::OpenBigPicture,
-            ]
-        );
-    }
-
-    #[test]
-    fn a_flush_without_failures_leaves_nothing_queued() {
-        let (remaining, all_written) = requeue_failed_actions(Vec::new());
-
-        assert!(all_written, "no failures means the sidecar is ready");
-        assert!(remaining.is_empty());
     }
 }
