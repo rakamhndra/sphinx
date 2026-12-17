@@ -123,20 +123,11 @@ fn drain_startup_actions(pending: &mut Vec<StartupAction>) -> Vec<StartupAction>
 
 /// Rebuilds the startup queue after a flush pass.
 ///
-/// Returns the remaining queue and whether every attempted write succeeded.
-/// Failed controls go back to the front, ahead of anything queued while the
-/// flush was running, so the next `Ready` retries them in arrival order.
-fn requeue_failed_actions(
-    failed: Vec<StartupAction>,
-    queued: Vec<StartupAction>,
-) -> (Vec<StartupAction>, bool) {
-    if failed.is_empty() {
-        return (queued, true);
-    }
-
-    let mut next = failed;
-    next.extend(queued);
-    (next, false)
+/// Failed controls stay in arrival order for the next `Ready` to retry, and
+/// `all_written` is true only when nothing is left queued.
+fn requeue_failed_actions(failed: Vec<StartupAction>) -> (Vec<StartupAction>, bool) {
+    let all_written = failed.is_empty();
+    (failed, all_written)
 }
 
 pub struct Supervisor {
@@ -823,14 +814,19 @@ impl Supervisor {
     /// Runs after `announce_windows()` so a window-attached notice reaches the
     /// sidecar first and `handleDeepLinkPath`/`handleSecondInstance` find the
     /// adopted main window instead of building a second proxy for it. Controls
-    /// whose write fails stay queued, ahead of anything pushed meanwhile, for
-    /// the next `Ready` to retry. A stale `Ready` from a previous child returns
-    /// early so it cannot write into the replacement's `stdin` or mark it ready
-    /// before that child has booted.
+    /// whose write fails stay queued for the next `Ready` to retry. A stale
+    /// `Ready` from a previous child returns early so it cannot write into the
+    /// replacement's `stdin` or mark it ready before that child has booted,
+    /// and a shutdown in progress drops the queue instead of acting on it.
     async fn flush_pending_startup(&self, generation: u64) {
         let mut inner = self.inner.lock().await;
 
         if inner.generation != generation {
+            return;
+        }
+
+        if inner.shutting_down {
+            inner.pending_startup.clear();
             return;
         }
 
@@ -852,13 +848,11 @@ impl Supervisor {
             }
         }
 
-        let (remaining, all_written) =
-            requeue_failed_actions(failed, drain_startup_actions(&mut inner.pending_startup));
+        let (remaining, all_written) = requeue_failed_actions(failed);
         inner.pending_startup = remaining;
 
-        // When a write failed the sidecar is not usable yet: keep queueing new
-        // controls behind the failed ones, leave `ready` and `status` as not
-        // ready, and let the next `Ready` retry the queue.
+        // When a write failed the sidecar is not usable yet: keep `ready` and
+        // `status` as not ready and let the next `Ready` retry the queue.
         inner.ready = all_written;
         if all_written {
             inner.status = SidecarStatus::Ready;
@@ -866,8 +860,20 @@ impl Supervisor {
     }
 
     /// Shows the main window after the supervisor gives up, so a launch that
-    /// started hidden is not left invisible without a tray.
+    /// started without a visible window is not left invisible without a tray.
     fn reveal_main_window(&self) {
+        // Only hidden launches need the fallback; a normal launch may have
+        // been minimised by the user.
+        let started_hidden = self
+            .app
+            .try_state::<crate::platform::Startup>()
+            .map(|startup| startup.hidden || startup.big_picture)
+            .unwrap_or(false);
+
+        if !started_hidden {
+            return;
+        }
+
         if let Some(window) = self.app.get_webview_window("main") {
             if let Err(error) = window.unminimize() {
                 eprintln!("[supervisor] cannot restore the main window after giving up: {error}");
@@ -1133,17 +1139,13 @@ mod tests {
     }
 
     #[test]
-    fn failed_actions_requeue_ahead_of_controls_pushed_meanwhile() {
+    fn failed_actions_stay_queued_in_arrival_order() {
         let failed = vec![
             StartupAction::DeepLink("sphinx://run?shop=steam&objectId=1".to_string()),
             StartupAction::OpenBigPicture,
         ];
-        let queued = vec![StartupAction::SecondInstance {
-            url: Some("sphinx://run?shop=steam&objectId=2".to_string()),
-            force_big_picture: false,
-        }];
 
-        let (remaining, all_written) = requeue_failed_actions(failed, queued);
+        let (remaining, all_written) = requeue_failed_actions(failed);
 
         assert!(!all_written, "a failed write must keep the sidecar unready");
         assert_eq!(
@@ -1151,21 +1153,15 @@ mod tests {
             vec![
                 StartupAction::DeepLink("sphinx://run?shop=steam&objectId=1".to_string()),
                 StartupAction::OpenBigPicture,
-                StartupAction::SecondInstance {
-                    url: Some("sphinx://run?shop=steam&objectId=2".to_string()),
-                    force_big_picture: false,
-                },
             ]
         );
     }
 
     #[test]
-    fn a_flush_without_failures_keeps_only_newly_queued_actions() {
-        let queued = vec![StartupAction::OpenBigPicture];
-
-        let (remaining, all_written) = requeue_failed_actions(Vec::new(), queued);
+    fn a_flush_without_failures_leaves_nothing_queued() {
+        let (remaining, all_written) = requeue_failed_actions(Vec::new());
 
         assert!(all_written, "no failures means the sidecar is ready");
-        assert_eq!(remaining, vec![StartupAction::OpenBigPicture]);
+        assert!(remaining.is_empty());
     }
 }
