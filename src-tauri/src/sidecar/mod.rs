@@ -577,7 +577,7 @@ impl Supervisor {
                 // `flush_pending_startup` flips `ready` only after the queued
                 // startup controls are written, so a deep link arriving while
                 // these awaits run still queues behind them in arrival order.
-                self.flush_pending_startup().await;
+                self.flush_pending_startup(generation).await;
                 self.emit_status().await;
             }
 
@@ -785,9 +785,16 @@ impl Supervisor {
     /// sidecar first and `handleDeepLinkPath`/`handleSecondInstance` find the
     /// adopted main window instead of building a second proxy for it. Controls
     /// whose write fails stay queued, ahead of anything pushed meanwhile, for
-    /// the next `Ready` to retry.
-    async fn flush_pending_startup(&self) {
+    /// the next `Ready` to retry. A stale `Ready` from a previous child returns
+    /// early so it cannot write into the replacement's `stdin` or mark it ready
+    /// before that child has booted.
+    async fn flush_pending_startup(&self, generation: u64) {
         let mut inner = self.inner.lock().await;
+
+        if inner.generation != generation {
+            return;
+        }
+
         let pending = drain_startup_actions(&mut inner.pending_startup);
         let mut failed = Vec::new();
 
