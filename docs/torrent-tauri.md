@@ -206,7 +206,7 @@ Pembaruan 18 Desember 2026:
   tetap butuh MSVC Build Tools / Windows SDK (`cl.exe`, `link.exe`) yang tidak
   terpasang di host ini.
 - `cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`,
-  `cargo test --all-features` (41/41) dan `cargo check --release` lulus lokal
+  `cargo test --all-features` (39/39) dan `cargo check --release` lulus lokal
   dengan linker `rust-lld` bawaan toolchain
   (`CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=rust-lld`); tanpa itu `cargo`
   tidak bisa menautkan karena `link.exe` tidak ada. `tauri build` tidak

@@ -266,7 +266,7 @@ passes, the torrent client and native-addon-path unit suites pass 11/11, and
 SDK are still absent, so `cargo` needs the toolchain's bundled `rust-lld`
 (`CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=rust-lld`); with it,
 `cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`,
-`cargo test --all-features` (41/41) and `cargo check --release` pass locally.
+`cargo test --all-features` (39/39) and `cargo check --release` pass locally.
 `tauri build` was not run locally; real-traffic torrent downloads still need the
 packaged-app pass tracked in `docs/feature-status.md` §3.1.
 
