@@ -567,16 +567,18 @@ impl Supervisor {
                     if inner.generation != generation {
                         return;
                     }
-                    inner.ready = true;
                     inner.status = SidecarStatus::Ready;
                     inner.last_heartbeat = Some(std::time::Instant::now());
                 }
 
                 eprintln!("[supervisor] sidecar ready pid={pid} boot={boot_ms}ms");
 
-                self.emit_status().await;
                 self.announce_windows().await;
+                // `flush_pending_startup` flips `ready` only after the queued
+                // startup controls are written, so a deep link arriving while
+                // these awaits run still queues behind them in arrival order.
                 self.flush_pending_startup().await;
+                self.emit_status().await;
             }
 
             SidecarMessage::Result { id, result } => {
@@ -776,24 +778,40 @@ impl Supervisor {
         }
     }
 
-    /// Writes controls that were queued before the sidecar reported `ready`.
+    /// Writes controls that were queued before the sidecar reported `ready`,
+    /// then marks the sidecar ready so later controls take the direct path.
     ///
     /// Runs after `announce_windows()` so a window-attached notice reaches the
     /// sidecar first and `handleDeepLinkPath`/`handleSecondInstance` find the
-    /// adopted main window instead of building a second proxy for it.
+    /// adopted main window instead of building a second proxy for it. Controls
+    /// whose write fails stay queued, ahead of anything pushed meanwhile, for
+    /// the next `Ready` to retry.
     async fn flush_pending_startup(&self) {
         let mut inner = self.inner.lock().await;
         let pending = drain_startup_actions(&mut inner.pending_startup);
+        let mut failed = Vec::new();
 
-        for action in &pending {
-            let message = action.to_host_message();
-            if let Err(error) = write_message(&mut inner, &message).await {
+        for action in pending {
+            let written = {
+                let message = action.to_host_message();
+                write_message(&mut inner, &message).await
+            };
+
+            if let Err(error) = written {
                 eprintln!(
                     "[supervisor] cannot forward queued startup control: {}",
                     error.message
                 );
+                failed.push(action);
             }
         }
+
+        if !failed.is_empty() {
+            failed.append(&mut inner.pending_startup);
+            inner.pending_startup = failed;
+        }
+
+        inner.ready = true;
     }
 
     /// Tells the sidecar the window painted its first frame (`ready-to-show`).
