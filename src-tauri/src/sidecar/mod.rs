@@ -82,6 +82,41 @@ struct Inner {
     last_error: Option<String>,
     /// Signalled when the sidecar answers the shutdown control message.
     shutdown_done: Option<oneshot::Sender<()>>,
+    /// Controls posted before the sidecar reported `ready`, flushed once on
+    /// `Ready`. See [`StartupAction`].
+    pending_startup: Vec<StartupAction>,
+}
+
+/// A shell control that arrived before the sidecar was ready to read it.
+///
+/// `spawn_child()` runs in the supervisor task after `setup()` returns, so a
+/// cold-start deep link or `--big-picture` forwarded during setup hit the empty
+/// `stdin` slot and was dropped. Those controls queue here and flush once,
+/// after `Ready` and the window-attach notices.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum StartupAction {
+    DeepLink(String),
+    SecondInstance {
+        url: Option<String>,
+        force_big_picture: bool,
+    },
+}
+
+impl StartupAction {
+    fn to_host_message(&self) -> HostMessage<'_> {
+        match self {
+            StartupAction::DeepLink(url) => HostMessage::deep_link(url),
+            StartupAction::SecondInstance {
+                url,
+                force_big_picture,
+            } => HostMessage::second_instance(url.as_deref(), *force_big_picture),
+        }
+    }
+}
+
+/// Drains queued startup controls in arrival order; a second call yields none.
+fn drain_startup_actions(pending: &mut Vec<StartupAction>) -> Vec<StartupAction> {
+    std::mem::take(pending)
 }
 
 pub struct Supervisor {
@@ -112,6 +147,7 @@ impl Supervisor {
                 status: SidecarStatus::Starting,
                 last_error: None,
                 shutdown_done: None,
+                pending_startup: Vec::new(),
             }),
             wake: Notify::new(),
             last_heartbeat_seq: AtomicU64::new(0),
@@ -540,6 +576,7 @@ impl Supervisor {
 
                 self.emit_status().await;
                 self.announce_windows().await;
+                self.flush_pending_startup().await;
             }
 
             SidecarMessage::Result { id, result } => {
@@ -703,6 +740,14 @@ impl Supervisor {
     /// Forwards a `sphinx://` URL (first launch or while running).
     pub async fn announce_deep_link(&self, url: &str) {
         let mut inner = self.inner.lock().await;
+
+        if !inner.ready {
+            inner
+                .pending_startup
+                .push(StartupAction::DeepLink(url.to_string()));
+            return;
+        }
+
         let message = HostMessage::deep_link(url);
         if let Err(error) = write_message(&mut inner, &message).await {
             eprintln!("[supervisor] cannot forward deep link: {}", error.message);
@@ -713,12 +758,41 @@ impl Supervisor {
     /// carried a deep link, run it.
     pub async fn announce_second_instance(&self, url: Option<&str>, force_big_picture: bool) {
         let mut inner = self.inner.lock().await;
+
+        if !inner.ready {
+            inner.pending_startup.push(StartupAction::SecondInstance {
+                url: url.map(str::to_string),
+                force_big_picture,
+            });
+            return;
+        }
+
         let message = HostMessage::second_instance(url, force_big_picture);
         if let Err(error) = write_message(&mut inner, &message).await {
             eprintln!(
                 "[supervisor] cannot forward second instance: {}",
                 error.message
             );
+        }
+    }
+
+    /// Writes controls that were queued before the sidecar reported `ready`.
+    ///
+    /// Runs after `announce_windows()` so a window-attached notice reaches the
+    /// sidecar first and `handleDeepLinkPath`/`handleSecondInstance` find the
+    /// adopted main window instead of building a second proxy for it.
+    async fn flush_pending_startup(&self) {
+        let mut inner = self.inner.lock().await;
+        let pending = drain_startup_actions(&mut inner.pending_startup);
+
+        for action in &pending {
+            let message = action.to_host_message();
+            if let Err(error) = write_message(&mut inner, &message).await {
+                eprintln!(
+                    "[supervisor] cannot forward queued startup control: {}",
+                    error.message
+                );
+            }
         }
     }
 
@@ -901,5 +975,63 @@ mod tests {
             Some(now - HEARTBEAT_TIMEOUT - Duration::from_millis(1)),
             now
         ));
+    }
+
+    #[test]
+    fn queued_deep_link_becomes_a_deep_link_control() {
+        let action = StartupAction::DeepLink("sphinx://run?shop=steam&objectId=1".to_string());
+
+        assert!(matches!(
+            action.to_host_message(),
+            HostMessage::Control {
+                action: "deep-link",
+                url: Some("sphinx://run?shop=steam&objectId=1"),
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn queued_big_picture_forces_the_big_picture_window() {
+        let action = StartupAction::SecondInstance {
+            url: None,
+            force_big_picture: true,
+        };
+
+        assert!(matches!(
+            action.to_host_message(),
+            HostMessage::Control {
+                action: "second-instance",
+                url: None,
+                force_big_picture: Some(true),
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn startup_actions_drain_once_in_arrival_order() {
+        let mut pending = vec![
+            StartupAction::DeepLink("sphinx://run?shop=steam&objectId=1".to_string()),
+            StartupAction::SecondInstance {
+                url: None,
+                force_big_picture: true,
+            },
+        ];
+
+        let drained = drain_startup_actions(&mut pending);
+
+        assert_eq!(
+            drained,
+            vec![
+                StartupAction::DeepLink("sphinx://run?shop=steam&objectId=1".to_string()),
+                StartupAction::SecondInstance {
+                    url: None,
+                    force_big_picture: true,
+                },
+            ]
+        );
+        assert!(pending.is_empty(), "a drained queue must stay empty");
+        assert!(drain_startup_actions(&mut pending).is_empty());
     }
 }

@@ -123,8 +123,10 @@ pub fn run() {
             }
 
             let handle = app.handle().clone();
+            let startup = platform::compute_startup(&handle);
+            let start_in_big_picture = startup.big_picture;
 
-            app.manage(platform::compute_startup(&handle));
+            app.manage(startup);
             app.manage(updater::UpdaterState::default());
 
             let config = match sidecar::config::build_config(&handle) {
@@ -146,6 +148,14 @@ pub fn run() {
             platform::register_deep_links(&handle, Arc::clone(&supervisor));
 
             supervisor.start();
+
+            if start_in_big_picture {
+                let supervisor = Arc::clone(&supervisor);
+                tauri::async_runtime::spawn(async move {
+                    // The supervisor queues this until the sidecar is ready.
+                    supervisor.announce_second_instance(None, true).await;
+                });
+            }
 
             Ok(())
         })
