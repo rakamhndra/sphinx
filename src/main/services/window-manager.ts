@@ -8,6 +8,7 @@ import type {
   AchievementCustomNotificationPosition,
   AchievementNotificationInfo,
   ChatWindowState,
+  Game,
   PendingChatFriend,
   ScreenState,
   UserFriend,
@@ -1213,7 +1214,7 @@ export class WindowManager {
         })
         // Without the recently-played entries the Open/Quit menu still lets the
         // tray exist; a locked or corrupt LevelDB at boot must not remove it.
-        .catch(() => []);
+        .catch((): Game[] => []);
 
       const recentlyPlayedGames: Array<MenuItemConstructorOptions | MenuItem> =
         games.map(({ title, executablePath }) => ({
