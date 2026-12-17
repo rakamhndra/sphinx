@@ -86,16 +86,17 @@ pub fn run() {
                 return;
             }
 
-            // An autostart launch with "start minimised" stays hidden, exactly
-            // like `index.ts:205` skipping `createMainWindow`.
+            // A `--hidden` autostart launch stays minimised (like `index.ts:205`
+            // skipping `createMainWindow`), and a cold-start `--big-picture`
+            // waits for Big Picture instead of flashing the library window.
             if webview.label() == "main" {
-                let hidden = webview
+                let stays_hidden = webview
                     .app_handle()
                     .try_state::<platform::Startup>()
-                    .map(|startup| startup.hidden)
+                    .map(|startup| startup.hidden || startup.big_picture)
                     .unwrap_or(false);
 
-                if hidden {
+                if stays_hidden {
                     return;
                 }
             }
