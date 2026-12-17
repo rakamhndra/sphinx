@@ -232,7 +232,7 @@ this build.
 | Item                                  | Count                       |
 | ------------------------------------- | --------------------------- |
 | Feature flags off                     | 5, covering 83 IPC channels |
-| Rust tests                            | 37 pass                     |
+| Rust tests                            | 40 pass                     |
 | Sidecar tests (`yarn test:crash`)     | 34 pass                     |
 | Torrent process tests                 | 4 pass                      |
 | Google Drive tests                    | 43 pass                     |
