@@ -1,5 +1,6 @@
 import { isStaging } from "@main/constants";
 import { rendererRouteUrl } from "./renderer-route";
+import { logger } from "./logger";
 import { db, gamesSublevel, levelKeys } from "@main/level";
 import icon from "@resources/icon.png?asset";
 import trayIconDark from "@resources/tray-icon-dark.png?asset";
@@ -545,7 +546,8 @@ export class WindowManager {
     this.bigPicture.once("ready-to-show", () => {
       const main = this.mainWindow;
       if (main && !main.isDestroyed()) {
-        main.setOpacity(1);
+        // The shim maps setOpacity(1) to show(); hide main directly so
+        // opening Big Picture never reveals the library window first.
         this.disableMainWindowWhileBigPictureIsOpen();
       }
       this.bigPicture?.show();
@@ -557,6 +559,7 @@ export class WindowManager {
       this.bigPicture = null;
       const main = this.mainWindow;
       if (main && !main.isDestroyed()) {
+        main.setOpacity(1);
         this.restoreMainWindowAfterBigPictureCloses();
         if (WindowManager.deferredMainMaximize) {
           main.maximize();
@@ -1214,7 +1217,10 @@ export class WindowManager {
         })
         // Without the recently-played entries the Open/Quit menu still lets the
         // tray exist; a locked or corrupt LevelDB at boot must not remove it.
-        .catch((): Game[] => []);
+        .catch((error): Game[] => {
+          logger.error("[tray] cannot read recently played games", error);
+          return [];
+        });
 
       const recentlyPlayedGames: Array<MenuItemConstructorOptions | MenuItem> =
         games.map(({ title, executablePath }) => ({

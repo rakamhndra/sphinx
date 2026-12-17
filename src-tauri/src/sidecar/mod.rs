@@ -85,6 +85,10 @@ struct Inner {
     /// Controls posted before the sidecar reported `ready`, flushed once on
     /// `Ready`. See [`StartupAction`].
     pending_startup: Vec<StartupAction>,
+    /// True once the current child's stdout closed. The supervisor counts the
+    /// child as stalled so the watchdog reaps it even though `ready` was
+    /// cleared and a live process would otherwise never be polled out.
+    stdout_closed: bool,
 }
 
 /// A shell control that arrived before the sidecar was ready to read it.
@@ -150,6 +154,7 @@ impl Supervisor {
                 last_error: None,
                 shutdown_done: None,
                 pending_startup: Vec::new(),
+                stdout_closed: false,
             }),
             wake: Notify::new(),
             last_heartbeat_seq: AtomicU64::new(0),
@@ -471,6 +476,7 @@ impl Supervisor {
             inner.child = Some(child);
             inner.stdin = stdin;
             inner.last_heartbeat = None;
+            inner.stdout_closed = false;
             inner.generation
         };
 
@@ -560,10 +566,12 @@ impl Supervisor {
 
     /// Marks the sidecar not ready once its stdout closes, when it is still
     /// the current generation, so controls queue for the replacement child.
+    /// `stdout_closed` tells the watchdog to reap a child that stays alive.
     async fn mark_child_gone(&self, generation: u64) {
         let mut inner = self.inner.lock().await;
         if inner.generation == generation {
             inner.ready = false;
+            inner.stdout_closed = true;
         }
     }
 
@@ -929,8 +937,10 @@ impl Supervisor {
 
             let (ready, seq, stalled) = {
                 let inner = self.inner.lock().await;
-                let stalled =
-                    inner.ready && is_stalled(inner.last_heartbeat, std::time::Instant::now());
+                let stalled = inner.child.is_some()
+                    && (inner.stdout_closed
+                        || (inner.ready
+                            && is_stalled(inner.last_heartbeat, std::time::Instant::now())));
                 (
                     inner.ready,
                     self.last_heartbeat_seq.load(Ordering::Relaxed),
@@ -938,15 +948,13 @@ impl Supervisor {
                 )
             };
 
-            if !ready {
+            if stalled {
+                eprintln!("[supervisor] sidecar missed heartbeats or closed stdout; killing it");
+                self.kill_and_reap().await;
                 continue;
             }
 
-            if stalled {
-                eprintln!(
-                    "[supervisor] sidecar missed heartbeats for {HEARTBEAT_TIMEOUT:?}; killing it"
-                );
-                self.kill_and_reap().await;
+            if !ready {
                 continue;
             }
 
