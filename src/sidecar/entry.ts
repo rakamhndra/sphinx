@@ -411,6 +411,27 @@ const boot = async (): Promise<void> => {
         }\n`
       );
     }
+
+    // The Electron baseline built the tray right after `loadState()`; without
+    // this call nothing in the Tauri sidecar creates the icon. A tray failure
+    // must never stop the app from booting.
+    try {
+      const { db, levelKeys } = await import("@main/level");
+      const { WindowManager } = await import("@main/services/window-manager");
+      const language = await db
+        .get<string, string>(levelKeys.language, { valueEncoding: "utf8" })
+        .catch(() => "en");
+
+      await WindowManager.createSystemTray(language || "en");
+    } catch (error) {
+      process.stderr.write(
+        `[sidecar] createSystemTray failed: ${
+          error instanceof Error
+            ? (error.stack ?? error.message)
+            : String(error)
+        }\n`
+      );
+    }
   }
 
   rpc.announceReady();

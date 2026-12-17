@@ -140,6 +140,7 @@ interface SidecarMessage {
   id?: string;
   seq?: number;
   result?: unknown;
+  method?: string;
   error?: { code: string; message: string };
 }
 
@@ -386,6 +387,14 @@ describe(
 
       const sidecar = await Sidecar.start(
         makeTemporaryDirectory("sphinx-torrent-")
+      );
+
+      assert.ok(
+        sidecar.messages.some(
+          (message) =>
+            message.type === "rpc" && message.method === "tray.create"
+        ),
+        "the sidecar must create the tray while booting"
       );
 
       const bootEvents = sidecar.events();

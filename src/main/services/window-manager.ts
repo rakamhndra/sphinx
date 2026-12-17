@@ -1271,7 +1271,10 @@ export class WindowManager {
     tray.setToolTip("Sphinx Launcher");
 
     if (process.platform === "win32") {
-      await updateSystemTray();
+      // Electron attaches the menu at construction; the Tauri tray is only
+      // created once `setContextMenu` runs, so seed it before the right-click
+      // listener replaces the contents via `popUpContextMenu`.
+      tray.setContextMenu(await updateSystemTray());
 
       tray.addListener("double-click", () => {
         if (this.mainWindow) {
