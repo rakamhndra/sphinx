@@ -45,6 +45,13 @@ pub struct Startup {
     pub big_picture: bool,
 }
 
+impl Startup {
+    /// True when the process started without showing `main`.
+    pub fn starts_hidden(&self) -> bool {
+        self.hidden || self.big_picture
+    }
+}
+
 /// Finds the first `sphinx://` argument.
 ///
 /// Windows passes a deep link as a plain argv entry, which is why the baseline
@@ -314,5 +321,24 @@ mod tests {
         assert!(has_hidden_flag(["sphinx-launcher.exe", "--hidden"]));
         assert!(!has_hidden_flag(["sphinx-launcher.exe", "--hidden=1"]));
         assert!(!has_hidden_flag(["sphinx-launcher.exe"]));
+    }
+
+    #[test]
+    fn hidden_and_big_picture_launches_start_without_showing_main() {
+        assert!(Startup {
+            hidden: true,
+            big_picture: false,
+        }
+        .starts_hidden());
+        assert!(Startup {
+            hidden: false,
+            big_picture: true,
+        }
+        .starts_hidden());
+        assert!(!Startup {
+            hidden: false,
+            big_picture: false,
+        }
+        .starts_hidden());
     }
 }

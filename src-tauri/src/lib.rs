@@ -93,7 +93,7 @@ pub fn run() {
                 let stays_hidden = webview
                     .app_handle()
                     .try_state::<platform::Startup>()
-                    .map(|startup| startup.hidden || startup.big_picture)
+                    .map(|startup| startup.starts_hidden())
                     .unwrap_or(false);
 
                 if stays_hidden {

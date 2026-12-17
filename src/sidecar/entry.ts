@@ -313,15 +313,15 @@ rpc.setControlHandler((message) => {
       });
       return;
     case "open-big-picture":
-      void import("@main/services/window-manager").then(({ WindowManager }) => {
-        WindowManager.openBigPictureWindow().catch((error) => {
+      void import("@main/services/window-manager")
+        .then(({ WindowManager }) => WindowManager.openBigPictureWindow())
+        .catch((error: unknown) => {
           process.stderr.write(
-            `[sidecar] openBigPictureWindow failed: ${
+            `[sidecar] open-big-picture failed: ${
               error instanceof Error ? error.message : String(error)
             }\n`
           );
         });
-      });
       return;
     case "tray-click":
       dispatchTrayClick(getActiveTray(), message.label);

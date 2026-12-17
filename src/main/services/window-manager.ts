@@ -1179,7 +1179,8 @@ export class WindowManager {
 
     if (process.platform === "darwin") {
       // Rust picks the tray icon (theme-aware), and the Electron `nativeImage`
-      // resize path throws `NotImplementedInShim`.
+      // resize path throws `NotImplementedInShim`. The baseline's 24x24
+      // downscale is not ported; macOS is out of scope for this alpha.
       tray = new Tray();
     } else if (process.platform === "win32") {
       const getWindowsTrayIcon = () =>

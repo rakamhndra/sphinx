@@ -121,10 +121,8 @@ fn drain_startup_actions(pending: &mut Vec<StartupAction>) -> Vec<StartupAction>
     std::mem::take(pending)
 }
 
-/// Rebuilds the startup queue after a flush pass.
-///
-/// Failed controls stay in arrival order for the next `Ready` to retry, and
-/// `all_written` is true only when nothing is left queued.
+/// Splits a flush outcome into the queue left for the next retry and whether
+/// every attempted write succeeded.
 fn requeue_failed_actions(failed: Vec<StartupAction>) -> (Vec<StartupAction>, bool) {
     let all_written = failed.is_empty();
     (failed, all_written)
@@ -588,7 +586,13 @@ impl Supervisor {
                 // `flush_pending_startup` flips `ready` only after the queued
                 // startup controls are written, so a deep link arriving while
                 // these awaits run still queues behind them in arrival order.
-                self.flush_pending_startup(generation).await;
+                if !self.flush_pending_startup(generation).await {
+                    // A queued control could not be written. Treat the child as
+                    // unusable so the supervisor respawns it and retries the
+                    // queue on the next `Ready`.
+                    self.kill_and_reap().await;
+                    return;
+                }
                 self.emit_status().await;
             }
 
@@ -811,23 +815,24 @@ impl Supervisor {
     /// Writes controls that were queued before the sidecar reported `ready`,
     /// then marks the sidecar ready so later controls take the direct path.
     ///
-    /// Runs after `announce_windows()` so a window-attached notice reaches the
-    /// sidecar first and `handleDeepLinkPath`/`handleSecondInstance` find the
-    /// adopted main window instead of building a second proxy for it. Controls
-    /// whose write fails stay queued for the next `Ready` to retry. A stale
-    /// `Ready` from a previous child returns early so it cannot write into the
+    /// Returns whether every queued write succeeded. Runs after
+    /// `announce_windows()` so a window-attached notice reaches the sidecar
+    /// first and `handleDeepLinkPath`/`handleSecondInstance` find the adopted
+    /// main window instead of building a second proxy for it. Controls whose
+    /// write fails stay queued for the next `Ready` to retry. A stale `Ready`
+    /// from a previous child returns early so it cannot write into the
     /// replacement's `stdin` or mark it ready before that child has booted,
     /// and a shutdown in progress drops the queue instead of acting on it.
-    async fn flush_pending_startup(&self, generation: u64) {
+    async fn flush_pending_startup(&self, generation: u64) -> bool {
         let mut inner = self.inner.lock().await;
 
         if inner.generation != generation {
-            return;
+            return true;
         }
 
         if inner.shutting_down {
             inner.pending_startup.clear();
-            return;
+            return true;
         }
 
         let pending = drain_startup_actions(&mut inner.pending_startup);
@@ -857,6 +862,8 @@ impl Supervisor {
         if all_written {
             inner.status = SidecarStatus::Ready;
         }
+
+        all_written
     }
 
     /// Shows the main window after the supervisor gives up, so a launch that
@@ -867,7 +874,7 @@ impl Supervisor {
         let started_hidden = self
             .app
             .try_state::<crate::platform::Startup>()
-            .map(|startup| startup.hidden || startup.big_picture)
+            .map(|startup| startup.starts_hidden())
             .unwrap_or(false);
 
         if !started_hidden {
