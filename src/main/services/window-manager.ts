@@ -20,7 +20,6 @@ import {
   MenuItemConstructorOptions,
   Tray,
   app,
-  nativeImage,
   nativeTheme,
   screen,
   shell,
@@ -1179,10 +1178,9 @@ export class WindowManager {
     let tray: Tray;
 
     if (process.platform === "darwin") {
-      const macIcon = nativeImage
-        .createFromPath(trayIcon)
-        .resize({ width: 24, height: 24 });
-      tray = new Tray(macIcon);
+      // Rust picks the tray icon (theme-aware), and the Electron `nativeImage`
+      // resize path throws `NotImplementedInShim`.
+      tray = new Tray();
     } else if (process.platform === "win32") {
       const getWindowsTrayIcon = () =>
         nativeTheme.shouldUseDarkColorsForSystemIntegratedUI
@@ -1298,6 +1296,7 @@ export class WindowManager {
 
       tray.addListener("right-click", showContextMenu);
     } else {
+      tray.setContextMenu(await updateSystemTray());
       tray.addListener("click", showContextMenu);
       tray.addListener("right-click", showContextMenu);
     }
