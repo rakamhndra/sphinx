@@ -1264,12 +1264,12 @@ export class WindowManager {
 
     tray.setToolTip("Sphinx Launcher");
 
-    if (process.platform === "win32") {
-      // Electron attaches the menu at construction; the Tauri tray is only
-      // created once `setContextMenu` runs, so seed it before the right-click
-      // listener replaces the contents via `popUpContextMenu`.
-      tray.setContextMenu(await updateSystemTray());
+    // Electron attaches the menu at construction; the Tauri tray is only
+    // created once `setContextMenu` runs, so seed it before any platform
+    // listener refreshes the contents via `popUpContextMenu`.
+    tray.setContextMenu(await updateSystemTray());
 
+    if (process.platform === "win32") {
       tray.addListener("double-click", () => {
         if (this.mainWindow) {
           this.mainWindow.show();
@@ -1280,8 +1280,6 @@ export class WindowManager {
 
       tray.addListener("right-click", showContextMenu);
     } else if (process.platform === "linux") {
-      tray.setContextMenu(await updateSystemTray());
-
       tray.addListener("click", () => {
         if (this.mainWindow) {
           this.mainWindow.show();
@@ -1292,7 +1290,6 @@ export class WindowManager {
 
       tray.addListener("right-click", showContextMenu);
     } else {
-      tray.setContextMenu(await updateSystemTray());
       tray.addListener("click", showContextMenu);
       tray.addListener("right-click", showContextMenu);
     }
