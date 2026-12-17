@@ -127,7 +127,6 @@ pub fn run() {
             let startup = platform::compute_startup(&handle);
             let start_in_big_picture = startup.big_picture;
 
-            app.manage(startup);
             app.manage(updater::UpdaterState::default());
 
             let config = match sidecar::config::build_config(&handle) {
@@ -144,6 +143,10 @@ pub fn run() {
             app.manage(ipc::AppState {
                 supervisor: Arc::clone(&supervisor),
             });
+            // Managed only once the supervisor exists: without it the page-load
+            // hook shows `main` instead of leaving the window hidden with no
+            // sidecar or tray to recover it.
+            app.manage(startup);
 
             tray::register_menu_handler(&handle, Arc::clone(&supervisor));
             platform::register_deep_links(&handle, Arc::clone(&supervisor));
