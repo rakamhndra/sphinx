@@ -413,11 +413,12 @@ impl Supervisor {
                 break;
             }
 
-            {
-                let inner = self.inner.lock().await;
-                if inner.gave_up {
-                    continue;
-                }
+            if self.inner.lock().await.gave_up {
+                // A hidden launch (autostart, deep link, `--big-picture`) has
+                // no tray without the sidecar; show `main` so the failure is
+                // visible instead of leaving nothing on screen.
+                self.reveal_main_window();
+                continue;
             }
 
             tokio::time::sleep(RESPAWN_DELAY).await;
@@ -813,12 +814,27 @@ impl Supervisor {
             }
         }
 
-        if !failed.is_empty() {
+        let all_written = failed.is_empty();
+
+        if !all_written {
             failed.append(&mut inner.pending_startup);
             inner.pending_startup = failed;
         }
 
-        inner.ready = true;
+        // When a write failed the sidecar is not usable yet: keep queueing new
+        // controls behind the failed ones and let requests wait for the next
+        // `Ready`, which retries the queue.
+        inner.ready = all_written;
+    }
+
+    /// Shows the main window after the supervisor gives up, so a launch that
+    /// started hidden is not left invisible without a tray.
+    fn reveal_main_window(&self) {
+        if let Some(window) = self.app.get_webview_window("main") {
+            if let Err(error) = window.show() {
+                eprintln!("[supervisor] cannot show the main window after giving up: {error}");
+            }
+        }
     }
 
     /// Tells the sidecar the window painted its first frame (`ready-to-show`).
