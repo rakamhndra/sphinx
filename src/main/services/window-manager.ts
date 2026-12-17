@@ -1254,10 +1254,6 @@ export class WindowManager {
         },
       ]);
 
-      if (process.platform === "linux") {
-        tray.setContextMenu(contextMenu);
-      }
-
       return contextMenu;
     };
 
@@ -1284,7 +1280,7 @@ export class WindowManager {
 
       tray.addListener("right-click", showContextMenu);
     } else if (process.platform === "linux") {
-      await updateSystemTray();
+      tray.setContextMenu(await updateSystemTray());
 
       tray.addListener("click", () => {
         if (this.mainWindow) {
