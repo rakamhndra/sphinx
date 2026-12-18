@@ -165,6 +165,19 @@ impl<'a> HostMessage<'a> {
         }
     }
 
+    /// A cold-start `--big-picture`: open Big Picture without raising `main`.
+    pub fn open_big_picture() -> Self {
+        HostMessage::Control {
+            action: "open-big-picture",
+            seq: None,
+            timeout_ms: None,
+            label: None,
+            window_id: None,
+            url: None,
+            force_big_picture: None,
+        }
+    }
+
     /// A tray menu item was clicked. `label` carries the item id.
     pub fn tray_click(item_id: &'a str) -> Self {
         HostMessage::Control {

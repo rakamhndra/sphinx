@@ -82,6 +82,47 @@ struct Inner {
     last_error: Option<String>,
     /// Signalled when the sidecar answers the shutdown control message.
     shutdown_done: Option<oneshot::Sender<()>>,
+    /// Controls posted before the sidecar reported `ready`, flushed once on
+    /// `Ready`. See [`StartupAction`].
+    pending_startup: Vec<StartupAction>,
+    /// True once the current child's stdout closed. The supervisor counts the
+    /// child as stalled so the watchdog reaps it even though `ready` was
+    /// cleared and a live process would otherwise never be polled out.
+    stdout_closed: bool,
+}
+
+/// A shell control that arrived before the sidecar was ready to read it.
+///
+/// `spawn_child()` runs in the supervisor task after `setup()` returns, so a
+/// cold-start deep link or `--big-picture` forwarded during setup hit the empty
+/// `stdin` slot and was dropped. Those controls queue here and flush once,
+/// after `Ready` and the window-attach notices.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum StartupAction {
+    DeepLink(String),
+    SecondInstance {
+        url: Option<String>,
+        force_big_picture: bool,
+    },
+    OpenBigPicture,
+}
+
+impl StartupAction {
+    fn to_host_message(&self) -> HostMessage<'_> {
+        match self {
+            StartupAction::DeepLink(url) => HostMessage::deep_link(url),
+            StartupAction::SecondInstance {
+                url,
+                force_big_picture,
+            } => HostMessage::second_instance(url.as_deref(), *force_big_picture),
+            StartupAction::OpenBigPicture => HostMessage::open_big_picture(),
+        }
+    }
+}
+
+/// Drains queued startup controls in arrival order; a second call yields none.
+fn drain_startup_actions(pending: &mut Vec<StartupAction>) -> Vec<StartupAction> {
+    std::mem::take(pending)
 }
 
 pub struct Supervisor {
@@ -112,6 +153,8 @@ impl Supervisor {
                 status: SidecarStatus::Starting,
                 last_error: None,
                 shutdown_done: None,
+                pending_startup: Vec::new(),
+                stdout_closed: false,
             }),
             wake: Notify::new(),
             last_heartbeat_seq: AtomicU64::new(0),
@@ -299,6 +342,10 @@ impl Supervisor {
     async fn kill_and_reap(&self) {
         let mut child = {
             let mut inner = self.inner.lock().await;
+            // Clear `ready` before awaiting the reap so controls announced in
+            // the meantime queue for the replacement child instead of writing
+            // to the dead one.
+            inner.ready = false;
             inner.stdin.take();
             inner.child.take()
         };
@@ -377,11 +424,12 @@ impl Supervisor {
                 break;
             }
 
-            {
-                let inner = self.inner.lock().await;
-                if inner.gave_up {
-                    continue;
-                }
+            if self.inner.lock().await.gave_up {
+                // A hidden launch (autostart, deep link, `--big-picture`) has
+                // no tray without the sidecar; show `main` so the failure is
+                // visible instead of leaving nothing on screen.
+                self.reveal_main_window();
+                continue;
             }
 
             tokio::time::sleep(RESPAWN_DELAY).await;
@@ -428,6 +476,7 @@ impl Supervisor {
             inner.child = Some(child);
             inner.stdin = stdin;
             inner.last_heartbeat = None;
+            inner.stdout_closed = false;
             inner.generation
         };
 
@@ -502,12 +551,27 @@ impl Supervisor {
                         }
                     }
                 }
-                Ok(None) => return,
+                Ok(None) => {
+                    self.mark_child_gone(generation).await;
+                    return;
+                }
                 Err(error) => {
                     eprintln!("[supervisor] cannot read sidecar stdout: {error}");
+                    self.mark_child_gone(generation).await;
                     return;
                 }
             }
+        }
+    }
+
+    /// Marks the sidecar not ready once its stdout closes, when it is still
+    /// the current generation, so controls queue for the replacement child.
+    /// `stdout_closed` tells the watchdog to reap a child that stays alive.
+    async fn mark_child_gone(&self, generation: u64) {
+        let mut inner = self.inner.lock().await;
+        if inner.generation == generation {
+            inner.ready = false;
+            inner.stdout_closed = true;
         }
     }
 
@@ -531,15 +595,23 @@ impl Supervisor {
                     if inner.generation != generation {
                         return;
                     }
-                    inner.ready = true;
-                    inner.status = SidecarStatus::Ready;
                     inner.last_heartbeat = Some(std::time::Instant::now());
                 }
 
                 eprintln!("[supervisor] sidecar ready pid={pid} boot={boot_ms}ms");
 
-                self.emit_status().await;
                 self.announce_windows().await;
+                // `flush_pending_startup` flips `ready` only after the queued
+                // startup controls are written, so a deep link arriving while
+                // these awaits run still queues behind them in arrival order.
+                if !self.flush_pending_startup(generation).await {
+                    // A queued control could not be written. Treat the child as
+                    // unusable so the supervisor respawns it and retries the
+                    // queue on the next `Ready`.
+                    self.kill_and_reap().await;
+                    return;
+                }
+                self.emit_status().await;
             }
 
             SidecarMessage::Result { id, result } => {
@@ -703,6 +775,14 @@ impl Supervisor {
     /// Forwards a `sphinx://` URL (first launch or while running).
     pub async fn announce_deep_link(&self, url: &str) {
         let mut inner = self.inner.lock().await;
+
+        if !inner.ready {
+            inner
+                .pending_startup
+                .push(StartupAction::DeepLink(url.to_string()));
+            return;
+        }
+
         let message = HostMessage::deep_link(url);
         if let Err(error) = write_message(&mut inner, &message).await {
             eprintln!("[supervisor] cannot forward deep link: {}", error.message);
@@ -713,12 +793,116 @@ impl Supervisor {
     /// carried a deep link, run it.
     pub async fn announce_second_instance(&self, url: Option<&str>, force_big_picture: bool) {
         let mut inner = self.inner.lock().await;
+
+        if !inner.ready {
+            inner.pending_startup.push(StartupAction::SecondInstance {
+                url: url.map(str::to_string),
+                force_big_picture,
+            });
+            return;
+        }
+
         let message = HostMessage::second_instance(url, force_big_picture);
         if let Err(error) = write_message(&mut inner, &message).await {
             eprintln!(
                 "[supervisor] cannot forward second instance: {}",
                 error.message
             );
+        }
+    }
+
+    /// Opens Big Picture for a cold-start `--big-picture`, without raising or
+    /// focusing `main` the way a second instance does.
+    pub async fn announce_big_picture(&self) {
+        let mut inner = self.inner.lock().await;
+
+        if !inner.ready {
+            inner.pending_startup.push(StartupAction::OpenBigPicture);
+            return;
+        }
+
+        let message = HostMessage::open_big_picture();
+        if let Err(error) = write_message(&mut inner, &message).await {
+            eprintln!(
+                "[supervisor] cannot forward big picture request: {}",
+                error.message
+            );
+        }
+    }
+
+    /// Writes controls that were queued before the sidecar reported `ready`,
+    /// then marks the sidecar ready so later controls take the direct path.
+    ///
+    /// Returns whether every queued write succeeded. Runs after
+    /// `announce_windows()` so a window-attached notice reaches the sidecar
+    /// first and `handleDeepLinkPath`/`handleSecondInstance` find the adopted
+    /// main window instead of building a second proxy for it. If any write
+    /// fails the caller tears the child down, so the whole batch stays queued
+    /// in arrival order for the next `Ready` to replay. A stale `Ready` from a
+    /// previous child returns early so it cannot write into the replacement's
+    /// `stdin` or mark it ready before that child has booted, and a shutdown
+    /// in progress drops the queue instead of acting on it.
+    async fn flush_pending_startup(&self, generation: u64) -> bool {
+        let mut inner = self.inner.lock().await;
+
+        if inner.generation != generation {
+            return true;
+        }
+
+        if inner.shutting_down {
+            inner.pending_startup.clear();
+            return true;
+        }
+
+        let pending = drain_startup_actions(&mut inner.pending_startup);
+        let mut all_written = true;
+
+        for action in &pending {
+            let message = action.to_host_message();
+            if let Err(error) = write_message(&mut inner, &message).await {
+                eprintln!(
+                    "[supervisor] cannot forward queued startup control: {}",
+                    error.message
+                );
+                all_written = false;
+                break;
+            }
+        }
+
+        if !all_written {
+            // The caller kills the child, so even controls written earlier in
+            // this pass may never have been processed; replay the whole batch.
+            inner.pending_startup = pending;
+            return false;
+        }
+
+        inner.ready = true;
+        inner.status = SidecarStatus::Ready;
+        true
+    }
+
+    /// Shows the main window after the supervisor gives up, so a launch that
+    /// started without a visible window is not left invisible without a tray.
+    fn reveal_main_window(&self) {
+        // Only hidden launches need the fallback; a normal launch may have
+        // been minimised by the user.
+        let started_hidden = self
+            .app
+            .try_state::<crate::platform::Startup>()
+            .map(|startup| startup.starts_hidden())
+            .unwrap_or(false);
+
+        if !started_hidden {
+            return;
+        }
+
+        if let Some(window) = self.app.get_webview_window("main") {
+            if let Err(error) = window.unminimize() {
+                eprintln!("[supervisor] cannot restore the main window after giving up: {error}");
+            }
+            if let Err(error) = window.show() {
+                eprintln!("[supervisor] cannot show the main window after giving up: {error}");
+            }
         }
     }
 
@@ -753,8 +937,10 @@ impl Supervisor {
 
             let (ready, seq, stalled) = {
                 let inner = self.inner.lock().await;
-                let stalled =
-                    inner.ready && is_stalled(inner.last_heartbeat, std::time::Instant::now());
+                let stalled = inner.child.is_some()
+                    && (inner.stdout_closed
+                        || (inner.ready
+                            && is_stalled(inner.last_heartbeat, std::time::Instant::now())));
                 (
                     inner.ready,
                     self.last_heartbeat_seq.load(Ordering::Relaxed),
@@ -762,15 +948,13 @@ impl Supervisor {
                 )
             };
 
-            if !ready {
+            if stalled {
+                eprintln!("[supervisor] sidecar missed heartbeats or closed stdout; killing it");
+                self.kill_and_reap().await;
                 continue;
             }
 
-            if stalled {
-                eprintln!(
-                    "[supervisor] sidecar missed heartbeats for {HEARTBEAT_TIMEOUT:?}; killing it"
-                );
-                self.kill_and_reap().await;
+            if !ready {
                 continue;
             }
 
@@ -900,6 +1084,79 @@ mod tests {
         assert!(is_stalled(
             Some(now - HEARTBEAT_TIMEOUT - Duration::from_millis(1)),
             now
+        ));
+    }
+
+    #[test]
+    fn queued_deep_link_becomes_a_deep_link_control() {
+        let action = StartupAction::DeepLink("sphinx://run?shop=steam&objectId=1".to_string());
+
+        assert!(matches!(
+            action.to_host_message(),
+            HostMessage::Control {
+                action: "deep-link",
+                url: Some("sphinx://run?shop=steam&objectId=1"),
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn queued_second_instance_forwards_the_big_picture_flag() {
+        let action = StartupAction::SecondInstance {
+            url: None,
+            force_big_picture: true,
+        };
+
+        assert!(matches!(
+            action.to_host_message(),
+            HostMessage::Control {
+                action: "second-instance",
+                url: None,
+                force_big_picture: Some(true),
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn startup_actions_drain_once_in_arrival_order() {
+        let mut pending = vec![
+            StartupAction::DeepLink("sphinx://run?shop=steam&objectId=1".to_string()),
+            StartupAction::SecondInstance {
+                url: None,
+                force_big_picture: true,
+            },
+        ];
+
+        let drained = drain_startup_actions(&mut pending);
+
+        assert_eq!(
+            drained,
+            vec![
+                StartupAction::DeepLink("sphinx://run?shop=steam&objectId=1".to_string()),
+                StartupAction::SecondInstance {
+                    url: None,
+                    force_big_picture: true,
+                },
+            ]
+        );
+        assert!(pending.is_empty(), "a drained queue must stay empty");
+        assert!(drain_startup_actions(&mut pending).is_empty());
+    }
+
+    #[test]
+    fn queued_open_big_picture_becomes_an_open_big_picture_control() {
+        let action = StartupAction::OpenBigPicture;
+
+        assert!(matches!(
+            action.to_host_message(),
+            HostMessage::Control {
+                action: "open-big-picture",
+                url: None,
+                force_big_picture: None,
+                ..
+            }
         ));
     }
 }

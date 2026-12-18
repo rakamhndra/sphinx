@@ -257,7 +257,20 @@ to detect; nothing else sets it.
 
 ### What this machine could not verify
 
-Two gaps, both environmental, both stated here instead of hidden in a skip:
+Update (18 December 2026): both gaps below are closed on this checkout.
+`hydra-native/` holds the built addon (`hydra-native.node`), the prebuilt bridge
+and the VC++ runtime DLLs (14 files), and `ludusavi/ludusavi.exe` exists in
+`<repo-dir>/ludusavi/`. Verified locally: `corepack yarn check:torrent-resources`
+passes, the torrent client and native-addon-path unit suites pass 11/11, and
+`corepack yarn test:torrent` passes 4/4. The MSVC linker (`link.exe`) and Windows
+SDK are still absent, so `cargo` needs the toolchain's bundled `rust-lld`
+(`CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=rust-lld`); with it,
+`cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`,
+`cargo test --all-features` (39/39) and `cargo check --release` pass locally.
+`tauri build` was not run locally; real-traffic torrent downloads still need the
+packaged-app pass tracked in `docs/feature-status.md` §3.1.
+
+The original notes (29 November 2026) read:
 
 - **`hydra-native.node` is not built.** `napi-build` refuses with
   `libnode.dll not found in any search path` (`napi-build-2.3.1/src/windows.rs:15`),

@@ -41,6 +41,15 @@ pub struct Startup {
     /// True when the process was started by the autostart entry *and* the user
     /// asked to start minimised. The window then stays hidden.
     pub hidden: bool,
+    /// True when argv asked for Big Picture directly (`--big-picture`).
+    pub big_picture: bool,
+}
+
+impl Startup {
+    /// True when the process started without showing `main`.
+    pub fn starts_hidden(&self) -> bool {
+        self.hidden || self.big_picture
+    }
 }
 
 /// Finds the first `sphinx://` argument.
@@ -133,7 +142,10 @@ pub fn compute_startup(app: &AppHandle) -> Startup {
     // `userPreferences.hideToTrayOnGameStart` (`src/main/deep-link.ts:32`).
     let hidden = (has_hidden_flag(&args) && read_start_minimised(app)) || is_run_deep_link;
 
-    Startup { hidden }
+    Startup {
+        hidden,
+        big_picture: wants_big_picture(&args),
+    }
 }
 
 /// Registers the deep-link listeners and replays the URL this process started
@@ -264,4 +276,69 @@ pub fn prefers_dark_colors(app: &AppHandle) -> bool {
         .and_then(|window| window.theme().ok())
         .map(|theme| theme == Theme::Dark)
         .unwrap_or(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn find_deep_link_returns_the_first_sphinx_argument() {
+        let args = [
+            "sphinx-launcher.exe",
+            "--hidden",
+            "sphinx://run?shop=steam&objectId=1",
+            "sphinx://other",
+        ];
+
+        assert_eq!(
+            find_deep_link(args).as_deref(),
+            Some("sphinx://run?shop=steam&objectId=1")
+        );
+    }
+
+    #[test]
+    fn find_deep_link_ignores_other_schemes_and_missing_arguments() {
+        assert_eq!(find_deep_link(["sphinx-launcher.exe", "--hidden"]), None);
+        assert_eq!(
+            find_deep_link(["sphinx-launcher.exe", "https://example.test"]),
+            None
+        );
+    }
+
+    #[test]
+    fn wants_big_picture_matches_the_exact_flag_only() {
+        assert!(wants_big_picture(["sphinx-launcher.exe", "--big-picture"]));
+        assert!(!wants_big_picture([
+            "sphinx-launcher.exe",
+            "--big-picture=1"
+        ]));
+        assert!(!wants_big_picture(["sphinx-launcher.exe"]));
+    }
+
+    #[test]
+    fn hidden_flag_is_read_from_any_argument() {
+        assert!(has_hidden_flag(["sphinx-launcher.exe", "--hidden"]));
+        assert!(!has_hidden_flag(["sphinx-launcher.exe", "--hidden=1"]));
+        assert!(!has_hidden_flag(["sphinx-launcher.exe"]));
+    }
+
+    #[test]
+    fn hidden_and_big_picture_launches_start_without_showing_main() {
+        assert!(Startup {
+            hidden: true,
+            big_picture: false,
+        }
+        .starts_hidden());
+        assert!(Startup {
+            hidden: false,
+            big_picture: true,
+        }
+        .starts_hidden());
+        assert!(!Startup {
+            hidden: false,
+            big_picture: false,
+        }
+        .starts_hidden());
+    }
 }

@@ -137,6 +137,16 @@ Hasil di mesin ini (25 November 2026):
 | `tsc -p tsconfig.test.json` untuk berkas baru                                        | bersih                                                                                                                                                                                            |
 | `src/sidecar/crash-recovery.test.ts` (fallback dev, tanpa `SPHINX_HYDRA_NATIVE_DIR`) | 4/4, dijalankan dengan `TS_NODE_TRANSPILE_ONLY=true` karena `crash-recovery.test.ts:365` punya error tipe lama yang membuat ts-node menolak memuat berkas itu; kode tesnya tidak diubah di Fase 6 |
 
+Pemeriksaan ulang di checkout ini (18 Desember 2026):
+
+| Perintah                                                          | Hasil                                                                                               |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `corepack yarn check:torrent-resources` (tanpa `--allow-missing`) | lulus: `hydra-native/` berisi 14 berkas, termasuk `hydra-native.node`, bridge, dan DLL VC++ runtime |
+| 2 berkas tes unit                                                 | 11/11 lulus                                                                                         |
+| `corepack yarn test:torrent`                                      | 4/4 lulus; port `5881` bebas setelah proses keluar                                                  |
+
+Uji unduhan nyata belum dijalankan; lihat §8.
+
 ## 6. Acceptance 4.C vs baseline Electron
 
 | Kriteria 4.C                                          | Status di sini                                                          | Catatan / beda vs Electron                                                |
@@ -186,6 +196,27 @@ Node/Rust:
 10. Catat hasilnya di dokumen ini dan `docs/MIGRATION_LOG.md`.
 
 ## 8. Yang tidak bisa diverifikasi di mesin ini
+
+Pembaruan 18 Desember 2026:
+
+- `hydra-native/` sudah ada di checkout ini (14 berkas: `hydra-native.node`,
+  `hydra_torrent_bridge.dll`, DLL VC++ runtime, `THIRD_PARTY_NOTICES.txt`,
+  `torrent-dependencies.json`), dan `corepack yarn check:torrent-resources`
+  lulus tanpa `--allow-missing`. Pembangunan ulang dari sumber (`yarn build:native`)
+  tetap butuh MSVC Build Tools / Windows SDK (`cl.exe`, `link.exe`) yang tidak
+  terpasang di host ini.
+- `cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`,
+  `cargo test --all-features` (39/39) dan `cargo check --release` lulus lokal
+  dengan linker `rust-lld` bawaan toolchain
+  (`CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=rust-lld`); tanpa itu `cargo`
+  tidak bisa menautkan karena `link.exe` tidak ada. `tauri build` tidak
+  dijalankan lokal.
+- Uji unduhan nyata (magnet/`.torrent`, jeda/lanjut/batal, pilih file, seeding)
+  tetap belum dijalankan, jadi semua baris **Belum diuji** di §6 masih berlaku.
+- Tidak ada VM Windows bersih, jadi klaim "tanpa Python / tanpa VC++ redist"
+  masih berupa desain + pemeriksaan impor PE, bukan uji instalasi.
+
+Catatan asli (25 November 2026):
 
 - `hydra-native.node` tidak ada dan tidak bisa dibangun: `napi-build` menuntut
   `libnode.dll` yang tidak disertakan distribusi Node di mesin ini, dan toolchain

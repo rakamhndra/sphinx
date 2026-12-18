@@ -86,16 +86,17 @@ pub fn run() {
                 return;
             }
 
-            // An autostart launch with "start minimised" stays hidden, exactly
-            // like `index.ts:205` skipping `createMainWindow`.
+            // A `--hidden` autostart launch stays minimised (like `index.ts:205`
+            // skipping `createMainWindow`), and a cold-start `--big-picture`
+            // waits for Big Picture instead of flashing the library window.
             if webview.label() == "main" {
-                let hidden = webview
+                let stays_hidden = webview
                     .app_handle()
                     .try_state::<platform::Startup>()
-                    .map(|startup| startup.hidden)
+                    .map(|startup| startup.starts_hidden())
                     .unwrap_or(false);
 
-                if hidden {
+                if stays_hidden {
                     return;
                 }
             }
@@ -123,8 +124,9 @@ pub fn run() {
             }
 
             let handle = app.handle().clone();
+            let startup = platform::compute_startup(&handle);
+            let start_in_big_picture = startup.big_picture;
 
-            app.manage(platform::compute_startup(&handle));
             app.manage(updater::UpdaterState::default());
 
             let config = match sidecar::config::build_config(&handle) {
@@ -141,11 +143,23 @@ pub fn run() {
             app.manage(ipc::AppState {
                 supervisor: Arc::clone(&supervisor),
             });
+            // Managed only once the supervisor exists: without it the page-load
+            // hook shows `main` instead of leaving the window hidden with no
+            // sidecar or tray to recover it.
+            app.manage(startup);
 
             tray::register_menu_handler(&handle, Arc::clone(&supervisor));
             platform::register_deep_links(&handle, Arc::clone(&supervisor));
 
             supervisor.start();
+
+            if start_in_big_picture {
+                let supervisor = Arc::clone(&supervisor);
+                tauri::async_runtime::spawn(async move {
+                    // The supervisor queues this until the sidecar is ready.
+                    supervisor.announce_big_picture().await;
+                });
+            }
 
             Ok(())
         })

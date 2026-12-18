@@ -1,5 +1,6 @@
 import { isStaging } from "@main/constants";
 import { rendererRouteUrl } from "./renderer-route";
+import { logger } from "./logger";
 import { db, gamesSublevel, levelKeys } from "@main/level";
 import icon from "@resources/icon.png?asset";
 import trayIconDark from "@resources/tray-icon-dark.png?asset";
@@ -8,6 +9,7 @@ import type {
   AchievementCustomNotificationPosition,
   AchievementNotificationInfo,
   ChatWindowState,
+  Game,
   PendingChatFriend,
   ScreenState,
   UserFriend,
@@ -20,7 +22,6 @@ import {
   MenuItemConstructorOptions,
   Tray,
   app,
-  nativeImage,
   nativeTheme,
   screen,
   shell,
@@ -545,7 +546,8 @@ export class WindowManager {
     this.bigPicture.once("ready-to-show", () => {
       const main = this.mainWindow;
       if (main && !main.isDestroyed()) {
-        main.setOpacity(1);
+        // The shim maps setOpacity(1) to show(); hide main directly so
+        // opening Big Picture never reveals the library window first.
         this.disableMainWindowWhileBigPictureIsOpen();
       }
       this.bigPicture?.show();
@@ -557,6 +559,7 @@ export class WindowManager {
       this.bigPicture = null;
       const main = this.mainWindow;
       if (main && !main.isDestroyed()) {
+        main.setOpacity(1);
         this.restoreMainWindowAfterBigPictureCloses();
         if (WindowManager.deferredMainMaximize) {
           main.maximize();
@@ -1179,10 +1182,10 @@ export class WindowManager {
     let tray: Tray;
 
     if (process.platform === "darwin") {
-      const macIcon = nativeImage
-        .createFromPath(trayIcon)
-        .resize({ width: 24, height: 24 });
-      tray = new Tray(macIcon);
+      // Rust picks the tray icon (theme-aware), and the Electron `nativeImage`
+      // resize path throws `NotImplementedInShim`. The baseline's 24x24
+      // downscale is not ported; macOS is out of scope for this alpha.
+      tray = new Tray();
     } else if (process.platform === "win32") {
       const getWindowsTrayIcon = () =>
         nativeTheme.shouldUseDarkColorsForSystemIntegratedUI
@@ -1211,6 +1214,12 @@ export class WindowManager {
           const sortedGames = orderBy(filteredGames, "lastTimePlayed", "desc");
 
           return sortedGames.slice(0, 6);
+        })
+        // Without the recently-played entries the Open/Quit menu still lets the
+        // tray exist; a locked or corrupt LevelDB at boot must not remove it.
+        .catch((error): Game[] => {
+          logger.error("[tray] cannot read recently played games", error);
+          return [];
         });
 
       const recentlyPlayedGames: Array<MenuItemConstructorOptions | MenuItem> =
@@ -1256,10 +1265,6 @@ export class WindowManager {
         },
       ]);
 
-      if (process.platform === "linux") {
-        tray.setContextMenu(contextMenu);
-      }
-
       return contextMenu;
     };
 
@@ -1270,9 +1275,12 @@ export class WindowManager {
 
     tray.setToolTip("Sphinx Launcher");
 
-    if (process.platform === "win32") {
-      await updateSystemTray();
+    // Electron attaches the menu at construction; the Tauri tray is only
+    // created once `setContextMenu` runs, so seed it before any platform
+    // listener refreshes the contents via `popUpContextMenu`.
+    tray.setContextMenu(await updateSystemTray());
 
+    if (process.platform === "win32") {
       tray.addListener("double-click", () => {
         if (this.mainWindow) {
           this.mainWindow.show();
@@ -1283,8 +1291,6 @@ export class WindowManager {
 
       tray.addListener("right-click", showContextMenu);
     } else if (process.platform === "linux") {
-      await updateSystemTray();
-
       tray.addListener("click", () => {
         if (this.mainWindow) {
           this.mainWindow.show();
