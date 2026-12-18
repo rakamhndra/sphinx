@@ -3,7 +3,7 @@
 Inventory of what Sphinx Launcher ships today, what is in the tree but not
 finished, and what is not built at all. Based on the v0.1.0 build
 (commit `e4239c55c`) and the migration log; the current `sphinx/main` is
-`a81c1ad93` (18 December 2026).
+`6528c80dfc8c10c8e980e69fa118a836e5d9e2be` (18 December 2026).
 
 Three words, used consistently:
 
@@ -32,7 +32,7 @@ machine that did not have Node, Rust, and Visual Studio.
 | Tray icon and menu                                            | Unfinished | `src-tauri/src/tray.rs` builds it; the sidecar now calls `WindowManager.createSystemTray` at boot and seeds the Windows menu so `tray.create` runs (`src/sidecar/entry.ts`, `src/main/services/window-manager.ts`). Menu clicks still never exercised in a running build |
 | Single instance, `sphinx://run`, `--hidden`, `--big-picture`  | Unfinished | `src-tauri/src/platform.rs`; cold-start deep links and `--big-picture` now queue in the supervisor until the sidecar reports `ready` (`src-tauri/src/sidecar/mod.rs`). A real deep-link click never tested                                                               |
 | Autostart at login, start minimised                           | Unfinished | `compute_startup` and the autostart plugin; clean-machine behaviour not verified                                                                                                                                                                                         |
-| In-app updater: check, download, install                      | Unfinished | Code path verified offline (`docs/updater-verification.md`); Phase 4.1 adds a staging harness and a 15/15 failure matrix, but the real `0.1.0 → next` install never ran (issue #2)                                                                                       |
+| In-app updater: check, download, install                      | Unfinished | Code path verified offline (`docs/updater-verification.md`); Phase 4.1 adds a staging harness and a 15/15 failure matrix, but the real `0.1.0 → 0.1.1` install never ran (issue #2)                                                                                      |
 | OS integration: dialogs, clipboard, open URL/folder, keychain | Shipped    | `src-tauri/src/{dialogs,clipboard,shell,keychain}.rs`, unit tests                                                                                                                                                                                                        |
 | IPC allowlist, strict CSP, restricted `local:` scheme         | Shipped    | `src-tauri/src/ipc/`, `docs/tauri-security.md`                                                                                                                                                                                                                           |
 
@@ -117,8 +117,8 @@ this build.
 
 ### 3.5 Release and quality
 
-- CI is green on the repository's default branch (`sphinx/main`,
-  `a81c1ad93`): `Lint` run
+- CI was green at the `a81c1ad93` snapshot on the repository's default branch
+  (`sphinx/main`): `Lint` run
   [50209527764](https://github.com/rakamhndra/sphinx/actions/runs/50209527764)
   (`lint` full `yarn test` on Ubuntu, `rust (ubuntu-latest)`,
   `rust (windows-latest)`, `js-windows`) and `Text Integrity` run
@@ -126,23 +126,33 @@ this build.
   both succeed. Earlier, no workflow had ever executed for a push to
   `sphinx/main`: `lint.yml` and `text-integrity.yml` only matched `main`, which
   does not exist in this repo.
-- The release workflow has never completed. The release is designed to use only
-  `TAURI_SIGNING_PRIVATE_KEY`, and the key is passwordless, so
-  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is intentionally unset (issue #5). The
-  secret exists **only** in the `release-signing` environment scope; the
-  repository-level copy was deleted. A CI-built **signed artifact** now exists —
-  Smoke Runs
-  [46136034410](https://github.com/rakamhndra/sphinx/actions/runs/46136034410)
-  and [46140835609](https://github.com/rakamhndra/sphinx/actions/runs/46140835609)
-  both built and signed the real installer — but no CI-built signed **release**
-  has been published; the public 0.1.0 assets were uploaded outside the failed
-  workflow run, and their bundled `node.exe` is v24.22.1, not the CI-pinned
-  v22.21.0.
+- `v0.1.1` is now a CI-built, CI-signed, CI-published release: `Tauri Release`
+  run
+  [50235951292](https://github.com/rakamhndra/sphinx/actions/runs/50235951292)
+  succeeded on `6528c80dfc8c10c8e980e69fa118a836e5d9e2be` — `build` (11m21s,
+  owner approved `release-signing`; Authenticode skipped), `draft` (23s) and
+  `publish` (5s). The release is published (not draft, not prerelease) and
+  `releases/latest` resolves to `v0.1.1`. Assets verify: installer
+  `sphinx-launcher_0.1.1_x64-setup.exe` 61,807,454 B (SHA-256
+  `e33317aa6ca5c407b134939e50665f87cd28516ab35c3c44199f1a7b286d64a3`),
+  `latest.json` 720 B (SHA-256
+  `23e64a8686614139f31ad09f8534b8f8d72f8ba27cf8b1e5c793224db419bf9b`),
+  `SHA256SUMS` 180 B (verified with `certutil`), and
+  `scripts/verify-updater-signature.mjs` returns `ok: true`,
+  `signature_ok: true`, `global_signature_ok: true`, key ID
+  `96C5E41CD0651543`, manifest `ok: true`, version `0.1.1`. **B2 resolved.**
+  The release uses only `TAURI_SIGNING_PRIVATE_KEY`, scoped to the
+  `release-signing` environment; the key is passwordless, so
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is intentionally unset (issue #5 is ready
+  to close). The earlier `v0.1.0` release remains historical: its public assets
+  were uploaded outside the failed workflow run, and its bundled `node.exe` is
+  v24.22.1, not the CI-pinned v22.21.0.
 - A manual, non-publishing signing smoke workflow
   (`.github/workflows/tauri-signing-smoke.yml`) and a verifier
   (`scripts/verify-updater-signature.mjs`) exist. The verifier reproduces the
-  updater's checks and passes against the published `v0.1.0` installer and both
-  CI-signed installers. The workflow **has now run three times**: Smoke Run A
+  updater's checks and passes against the published `v0.1.0` and `v0.1.1` assets
+  and both CI-signed installers. The workflow **has now run three times**: Smoke
+  Run A
   built and signed without pausing, Smoke Run B stayed `waiting` ~38 minutes for
   the owner's approval before signing, and Smoke Run #3
   ([50218397679](https://github.com/rakamhndra/sphinx/actions/runs/50218397679))
@@ -160,14 +170,17 @@ this build.
   `29865537` (`docs/release.md` §§11–12).
 - The release action was migrated from the end-of-life
   `softprops/action-gh-release@v2` (Node 20, no longer maintained) to `@v3`
-  (Node 24). The inputs and draft/finalize code paths used here are unchanged,
-  but a live publish remains unvalidated until an authorized release.
-- The `0.1.0 → next` update path has never run (issue #2). The code path is
+  (Node 24). The inputs and draft/finalize code paths used here are unchanged;
+  the live publish is now validated by the `v0.1.1` run `50235951292`, where
+  `draft` and `publish` succeeded.
+- The `0.1.0 → 0.1.1` update path has not been run (issue #2). The code path is
   verified offline in `docs/updater-verification.md`. **Phase 4** verified the
-  live channel (`releases/latest` → `v0.1.0`, signature valid, `SHA256SUMS`
-  match) and that tampered/mismatched fixtures are rejected by the verifier, but
-  the real upgrade is **BLOCKED**: no disposable Windows machine and no
-  non-publishing channel for a newer candidate (`docs/testing/updater-e2e.md`).
+  live channel (then `releases/latest` → `v0.1.0`, signature valid,
+  `SHA256SUMS` match) and that tampered/mismatched fixtures are rejected by the
+  verifier; the live channel now resolves to `v0.1.1` and still verifies
+  (`ok: true`, key ID `96C5E41CD0651543`). The real upgrade remains **BLOCKED**:
+  no disposable Windows machine (`docs/testing/updater-e2e.md`), although
+  Phase 4.1 supplied the staging channel.
 - **Phase 4.1** built that missing channel: a test-only staging build
   (`scripts/updater-staging/tauri.updater-test.conf.json`), a loopback harness
   (`scripts/updater-test-server.mjs`), a failure-matrix runner
@@ -186,7 +199,7 @@ this build.
 - The smoke artifact is **not** a release candidate: it is compiled without
   `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (cloud saves disabled) and its version
   is `0.1.0`, so it cannot be an update target. Only the release workflow produces
-  a complete binary.
+  a complete binary; its `v0.1.1` build is now the published update target.
 - `yarn test` without a filter hangs on the Epic suites on Windows. CI runs the
   full suite on `ubuntu-latest` and the Windows-safe subset plus the sidecar
   suites on `windows-latest`; locally use `yarn test:crash` and
@@ -239,16 +252,16 @@ this build.
 
 ## 5. Numbers
 
-| Item                                  | Count                                |
-| ------------------------------------- | ------------------------------------ |
-| Feature flags off                     | 5, covering 83 IPC channels          |
-| Rust tests                            | 39 pass                              |
-| Sidecar tests (`yarn test:crash`)     | 34 pass                              |
-| Torrent process tests                 | 4 pass                               |
-| Google Drive tests                    | 43 pass                              |
-| Windows test failures (environmental) | 21                                   |
-| Open issues                           | 2 open (#2, #5); closed (#1, #3, #4) |
-| Releases                              | 1 (`v0.1.0`, 4 assets)               |
+| Item                                  | Count                                                    |
+| ------------------------------------- | -------------------------------------------------------- |
+| Feature flags off                     | 5, covering 83 IPC channels                              |
+| Rust tests                            | 39 pass                                                  |
+| Sidecar tests (`yarn test:crash`)     | 34 pass                                                  |
+| Torrent process tests                 | 4 pass                                                   |
+| Google Drive tests                    | 43 pass                                                  |
+| Windows test failures (environmental) | 21                                                       |
+| Open issues                           | 2 open (#2, #5 — #5 ready to close); closed (#1, #3, #4) |
+| Releases                              | 2 (`v0.1.0`, `v0.1.1`; 4 assets each)                    |
 
 ## Keeping this current
 

@@ -36,19 +36,19 @@ that has none. Never invent a password for this key.
 
 These are different claims and must not be collapsed into "signing works":
 
-| Claim                                           | Status                          | Evidence                                                                                                                                                                                                                                |
-| ----------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `plugins.updater.pubkey` matches the keypair    | **Verified locally**            | Public key file and config decode to the same 42-byte blob; key ID `96C5E41CD0651543`                                                                                                                                                   |
-| The key is passwordless                         | **Verified locally**            | Signing succeeds with no password and with an explicit empty string; a wrong password fails with `Wrong password for that key`                                                                                                          |
-| The published `v0.1.0` signature is valid       | **Verified locally**            | `scripts/verify-updater-signature.mjs` verifies the installer's `.sig` and global signature against the committed public key                                                                                                            |
-| `TAURI_SIGNING_PRIVATE_KEY` exists in GitHub    | **Verified (environment only)** | `release-signing` holds the environment secret; the repository-level secret of the same name was removed before Run B. Values stay unreadable                                                                                           |
-| `release-signing` environment exists            | **Verified**                    | Created 10:23Z with deployment branches/tags `sphinx/main` and `v*`                                                                                                                                                                     |
-| `release-signing` has a working approval gate   | **Verified (Run B)**            | `required_reviewers` = `rakamhndra`; Run B stayed `waiting` ~38 min and only ran after approval                                                                                                                                         |
-| GitHub Actions can build **and sign**           | **Verified (Runs A + B)**       | [Run 46136034410](https://github.com/rakamhndra/sphinx/actions/runs/46136034410) and gated [Run 46140835609](https://github.com/rakamhndra/sphinx/actions/runs/46140835609) both signed the real installer; both re-verified `ok: true` |
-| The **environment** secret alone can sign       | **Verified (Run B)**            | Repository secret deleted; Run B still signed and verified `ok: true`, key ID `96C5E41CD0651543` (§11)                                                                                                                                  |
-| A production release was built and signed by CI | **Not yet**                     | The only release run failed at `Build the bundle`; the public 0.1.0 bundles `node.exe` 24.22.1, not the CI-pinned 22.21.0                                                                                                               |
-| A clean machine installs and runs the app       | **BLOCKED (Phase 4)**           | No disposable Windows VM/Sandbox, no admin rights, host already has Sphinx data; see `docs/testing/clean-machine-installation.md`                                                                                                       |
-| The updater works end to end (`0.1.0 → next`)   | **BLOCKED (Phase 4)**           | Live manifest and rejection logic verified; the upgrade needs a newer candidate and a disposable machine; see `docs/testing/updater-e2e.md`                                                                                             |
+| Claim                                           | Status                          | Evidence                                                                                                                                                                                                                                                          |
+| ----------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugins.updater.pubkey` matches the keypair    | **Verified locally**            | Public key file and config decode to the same 42-byte blob; key ID `96C5E41CD0651543`                                                                                                                                                                             |
+| The key is passwordless                         | **Verified locally**            | Signing succeeds with no password and with an explicit empty string; a wrong password fails with `Wrong password for that key`                                                                                                                                    |
+| The published `v0.1.0` signature is valid       | **Verified locally**            | `scripts/verify-updater-signature.mjs` verifies the installer's `.sig` and global signature against the committed public key                                                                                                                                      |
+| `TAURI_SIGNING_PRIVATE_KEY` exists in GitHub    | **Verified (environment only)** | `release-signing` holds the environment secret; the repository-level secret of the same name was removed before Run B. Values stay unreadable                                                                                                                     |
+| `release-signing` environment exists            | **Verified**                    | Created 10:23Z with deployment branches/tags `sphinx/main` and `v*`                                                                                                                                                                                               |
+| `release-signing` has a working approval gate   | **Verified (Run B)**            | `required_reviewers` = `rakamhndra`; Run B stayed `waiting` ~38 min and only ran after approval                                                                                                                                                                   |
+| GitHub Actions can build **and sign**           | **Verified (Runs A + B)**       | [Run 46136034410](https://github.com/rakamhndra/sphinx/actions/runs/46136034410) and gated [Run 46140835609](https://github.com/rakamhndra/sphinx/actions/runs/46140835609) both signed the real installer; both re-verified `ok: true`                           |
+| The **environment** secret alone can sign       | **Verified (Run B)**            | Repository secret deleted; Run B still signed and verified `ok: true`, key ID `96C5E41CD0651543` (§11)                                                                                                                                                            |
+| A production release was built and signed by CI | **Verified (`v0.1.1`)**         | `Tauri Release` run [50235951292](https://github.com/rakamhndra/sphinx/actions/runs/50235951292) completed `build`, `draft` and `publish`; the published installer verifies `ok: true` with key ID `96C5E41CD0651543`, and `releases/latest` resolves to `v0.1.1` |
+| A clean machine installs and runs the app       | **BLOCKED (Phase 4)**           | No disposable Windows VM/Sandbox, no admin rights, host already has Sphinx data; see `docs/testing/clean-machine-installation.md`                                                                                                                                 |
+| The updater works end to end (`0.1.0 → 0.1.1`)  | **BLOCKED (Phase 4)**           | Live manifest and rejection logic verified; `v0.1.1` is published, but the real upgrade still needs a disposable Windows machine; see `docs/testing/updater-e2e.md`                                                                                               |
 
 > **Verification status.** The workflow's `Require the updater signing key`
 > step checks non-emptiness only. Local signatures prove the key and the
@@ -57,7 +57,10 @@ These are different claims and must not be collapsed into "signing works":
 > not: the `release-signing` approval gate actually pauses the job until the
 > required reviewer approves, and the environment secret alone is sufficient once
 > the repository-level secret is gone. Protected, environment-only signing is
-> therefore proven. What remains is the published-release path, the clean-machine
+> therefore proven. The `v0.1.1` tag release then exercised the published-release
+> path: `Tauri Release` run `50235951292` completed `build`, `draft` and
+> `publish`, and the published `.sig`, `latest.json` and `SHA256SUMS` verify
+> (`ok: true`, key ID `96C5E41CD0651543`). What remains is the clean-machine
 > install and the updater end to end.
 
 ---
@@ -336,7 +339,8 @@ browser, and a user account that is _not_ an administrator.
 1. Download `sphinx-launcher_0.1.0_x64-setup.exe` from the GitHub Releases page.
 2. Run it.
 3. Open the app, confirm it starts, then close it.
-4. Publish the candidate release (for example `v0.1.1`), let the workflow finish, then run the app from step 2 again.
+4. Use the published `v0.1.1` release (run `50235951292`), then run the app
+   from step 2 again.
 5. Confirm the banner appears, the download completes, and "restart to install"
    updates the app to the candidate version.
 6. Repeat steps 1–5 on the Windows 10 machine.
@@ -620,7 +624,8 @@ and signed with the environment secret alone.
 It does **not** prove:
 
 - that a **published** release works (`make_latest`, draft finalization, asset
-  upload) — that needs an authorized tag run;
+  upload) — the smoke workflow itself does not touch the published path; the
+  separate `v0.1.1` tag run `50235951292` has now verified it;
 - that the installer passes SmartScreen/Smart App Control (§8);
 - that the updater downloads, installs, stops the sidecar and rolls forward
   (issue #2);
@@ -830,6 +835,7 @@ The staging binary reads its data from
 never published and its installer is never signed locally.
 
 **Still blocked:** installing that binary, upgrading through it, and observing
-data preservation need a disposable Windows machine; and a genuinely signed
-`0.1.1` needs CI signing. See `docs/testing/updater-staging.md` and
+data preservation need a disposable Windows machine. A CI-signed `v0.1.1` release
+now exists (run `50235951292`), but the real `0.1.0 → 0.1.1` upgrade has not been
+run (issue #2). See `docs/testing/updater-staging.md` and
 `docs/testing/updater-failure-matrix.md`.
