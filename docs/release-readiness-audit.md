@@ -1,14 +1,17 @@
 # Release-readiness audit — Sphinx Launcher
 
-- **Date:** 28 November 2026
+- **Date:** 28 November 2026 (live re-verification: 18 December 2026, §10)
 - **Repository:** `rakamhndra/sphinx`
-- **Branch / commit:** `sphinx/main` @ `7e911a7b174179930c388970cc73407a79765936`
+- **Branch / commit:** `sphinx/main` @ `a81c1ad936363fb6794bf2ee777c2de336f117e1`
+  (Phase 3 snapshot: `7e911a7b174179930c388970cc73407a79765936`)
 - **Auditor:** automated agent. Phase 3 verified the first real
   `workflow_dispatch` signing run (Smoke Run A). **Phase 3.1** verifies the
   owner's environment hardening and the second run (Smoke Run B), in which the
   approval gate engaged and the repository-level secret was already removed. The
   owner performed the push, environment changes, secret deletion and approvals;
   this revision independently re-verifies each run, artifact and setting.
+  **Phase 5** (§10) re-verifies live protection, secret scopes and CI runs on
+  18 December 2026.
 - **Scope:** updater signing key, Windows build/release workflow, `v0.1.0`
   artifacts, installer payload, updater code path, security and recovery,
   non-publishing CI signing proof, signing-environment protection and
@@ -27,22 +30,22 @@ repository owner or an authenticated CI run). The final sign-off list is in
 
 ## 1. Verdict summary
 
-| Area                                           | Status                          | Basis                                                                                                                                                                                                                                                               |
-| ---------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Updater key identity and passwordless behavior | **Verified**                    | Signature produced with an empty password, wrong password rejected, `.sig` cryptographically verified against the committed public key                                                                                                                              |
-| `v0.1.0` release integrity                     | **Verified**                    | Installer, `latest.json`, `.sig` and `SHA256SUMS` all match and verify                                                                                                                                                                                              |
-| Installer payload completeness                 | **Verified**                    | Torrent engine, VC++ runtime, Node runtime, ludusavi, sidecar and resources all present                                                                                                                                                                             |
-| Release workflow correctness (static)          | **Mostly verified**             | Reviewed end to end; a few unproven assumptions listed in [§4](#4-findings)                                                                                                                                                                                         |
-| Release action maintenance                     | **Migrated**                    | `softprops/action-gh-release` v2 is EOL (Node 20); moved to v3 (Node 24), inputs and used code paths unchanged                                                                                                                                                      |
-| Non-publishing CI signing smoke workflow       | **Verified (Runs A + B)**       | Run [46136034410](https://github.com/rakamhndra/sphinx/actions/runs/46136034410) and gated Run [46140835609](https://github.com/rakamhndra/sphinx/actions/runs/46140835609) both built and signed the real installer; both artifacts re-verify locally (§2.7, §2.8) |
-| Updater signature verifier                     | **Verified locally**            | `scripts/verify-updater-signature.mjs` passes the published `v0.1.0` installer and both fresh CI-signed installers                                                                                                                                                  |
-| GitHub Actions secret scope                    | **Verified — environment only** | `release-signing` has `TAURI_SIGNING_PRIVATE_KEY`; the repository-level secret of the same name was **removed** before Run B, leaving the environment scope as the only source (values unreadable)                                                                  |
-| Signing environment protection                 | **Active — gate proven**        | `release-signing` now has `required_reviewers` (`rakamhndra`, self-review allowed) plus the `sphinx/main` + `v*` policy; Run B waited ~38 min in `waiting` before approval (B5 resolved)                                                                            |
-| Environment-only secret isolation              | **Verified (Smoke Run B)**      | With the repository secret gone, Run B still signed and verified (`ok: true`, key ID `96C5E41CD0651543`), so the environment secret alone is sufficient (B1 resolved)                                                                                               |
-| CI-built signed release                        | **Verified (non-publishing)**   | The smoke runs produced CI-built, CI-signed installers that verify against the committed public key; no _published_ release has ever used CI                                                                                                                        |
-| Clean-machine install / SmartScreen / SAC      | **BLOCKED (Phase 4)**           | No disposable Windows VM/Sandbox and no admin rights on the only host; the host already has Sphinx user data. See `docs/testing/clean-machine-installation.md`                                                                                                      |
-| `0.1.0 → next` updater end to end (issue #2)   | **BLOCKED (Phase 4)**           | No disposable machine **and** no non-publishing update channel; the only CI candidate is also version `0.1.0`. Live channel + verifier negative tests verified. See `docs/testing/updater-e2e.md`                                                                   |
-| Authenticode signing                           | **Not configured**              | No certificate; installer is unsigned by design                                                                                                                                                                                                                     |
+| Area                                           | Status                          | Basis                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Updater key identity and passwordless behavior | **Verified**                    | Signature produced with an empty password, wrong password rejected, `.sig` cryptographically verified against the committed public key                                                                                                                                                                                                                                                                                                                         |
+| `v0.1.0` release integrity                     | **Verified**                    | Installer, `latest.json`, `.sig` and `SHA256SUMS` all match and verify                                                                                                                                                                                                                                                                                                                                                                                         |
+| Installer payload completeness                 | **Verified**                    | Torrent engine, VC++ runtime, Node runtime, ludusavi, sidecar and resources all present                                                                                                                                                                                                                                                                                                                                                                        |
+| Release workflow correctness (static)          | **Mostly verified**             | Reviewed end to end; a few unproven assumptions listed in [§4](#4-findings)                                                                                                                                                                                                                                                                                                                                                                                    |
+| Release action maintenance                     | **Migrated**                    | `softprops/action-gh-release` v2 is EOL (Node 20); moved to v3 (Node 24), inputs and used code paths unchanged                                                                                                                                                                                                                                                                                                                                                 |
+| Non-publishing CI signing smoke workflow       | **Verified (Runs A, B, #3)**    | Run [46136034410](https://github.com/rakamhndra/sphinx/actions/runs/46136034410), gated Run [46140835609](https://github.com/rakamhndra/sphinx/actions/runs/46140835609) and Run [#3 `50218397679`](https://github.com/rakamhndra/sphinx/actions/runs/50218397679) on `a81c1ad93` (18 December 2026; evidence artifact `17194221076` expires `2026-12-21T04:09:13Z`) all built and signed the real installer; Runs A and B re-verify locally (§2.7, §2.8, §10) |
+| Updater signature verifier                     | **Verified locally**            | `scripts/verify-updater-signature.mjs` passes the published `v0.1.0` installer and both fresh CI-signed installers                                                                                                                                                                                                                                                                                                                                             |
+| GitHub Actions secret scope                    | **Verified — environment only** | `release-signing` has `TAURI_SIGNING_PRIVATE_KEY`; the repository-level secret of the same name was **removed** before Run B, leaving the environment scope as the only source (values unreadable)                                                                                                                                                                                                                                                             |
+| Signing environment protection                 | **Active — gate proven**        | `release-signing` now has `required_reviewers` (`rakamhndra`, self-review allowed) plus the `sphinx/main` + `v*` policy; Run B waited ~38 min in `waiting` before approval (B5 resolved)                                                                                                                                                                                                                                                                       |
+| Environment-only secret isolation              | **Verified (Smoke Run B)**      | With the repository secret gone, Run B still signed and verified (`ok: true`, key ID `96C5E41CD0651543`), so the environment secret alone is sufficient (B1 resolved)                                                                                                                                                                                                                                                                                          |
+| CI-built signed release                        | **Verified (non-publishing)**   | The smoke runs produced CI-built, CI-signed installers that verify against the committed public key; no _published_ release has ever used CI                                                                                                                                                                                                                                                                                                                   |
+| Clean-machine install / SmartScreen / SAC      | **BLOCKED (Phase 4)**           | No disposable Windows VM/Sandbox and no admin rights on the only host; the host already has Sphinx user data. See `docs/testing/clean-machine-installation.md`                                                                                                                                                                                                                                                                                                 |
+| `0.1.0 → next` updater end to end (issue #2)   | **BLOCKED (Phase 4)**           | No disposable machine **and** no non-publishing update channel; the only CI candidate is also version `0.1.0`. Live channel + verifier negative tests verified. See `docs/testing/updater-e2e.md`                                                                                                                                                                                                                                                              |
+| Authenticode signing                           | **Not configured**              | No certificate; installer is unsigned by design                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 **Bottom line:** protected, environment-only signing is now proven. Smoke Run B
 waited ~38 minutes at the `release-signing` approval gate (11:38:35Z → 12:16:45Z)
@@ -52,9 +55,9 @@ installer whose updater signature verifies against the committed public key (key
 ID `96C5E41CD0651543`). What remains is not signing infrastructure but release and
 product validation: (a) one authorized, CI-built **published** release, (b) the
 clean-machine install test, and (c) the `0.1.0 → next` updater end to end.
-`sphinx/main` is still unprotected in effect — the repository rulesets drafted
-for it and for `v*` tags exist but are **disabled** — and must be protected
-before a public release.
+`sphinx/main` is protected by active ruleset `29865441` (pull request, linear
+history, required checks, no bypass actors) and `v*` tags by active ruleset
+`29865537` (no deletion or non-fast-forward); see §10.
 
 ---
 
@@ -62,17 +65,17 @@ before a public release.
 
 ### 2.1 Repository and CI state
 
-| Check                                                                                             | Result                                                                                                              |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| HEAD                                                                                              | `4492c5fc1916d410f9744a8651e4405248a42bff` on `sphinx/main`                                                         |
-| Working tree                                                                                      | Phase 1 changes preserved; Phase 2 adds a smoke workflow, a verifier and its tests, plus docs (all local, unpushed) |
-| `Lint` run [46126094022](https://github.com/rakamhndra/sphinx/actions/runs/46126094022)           | success — `lint`, `rust (ubuntu-latest)`, `rust (windows-latest)`, `js-windows`                                     |
-| `Text Integrity` run [46126093930](https://github.com/rakamhndra/sphinx/actions/runs/46126093930) | success                                                                                                             |
-| `Tauri Release` run [45978830327](https://github.com/rakamhndra/sphinx/actions/runs/45978830327)  | failure at `Build the bundle`; `Draft the release` and `Publish the release` skipped                                |
-| Release run failure annotation                                                                    | `Command "yarn tauri build" failed with exit code 1`                                                                |
-| Release run commit                                                                                | `e4239c55` (tag `v0.1.0`); predates the signing preflight                                                           |
-| Lockfiles tracked                                                                                 | `yarn.lock` and `src-tauri/Cargo.lock` both tracked                                                                 |
-| CI Node pin                                                                                       | `22.21.0` (exists; LTS _Jod_, released 2025-10-20)                                                                  |
+| Check                                                                                             | Result                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| HEAD                                                                                              | `a81c1ad936363fb6794bf2ee777c2de336f117e1` on `sphinx/main` (18 December 2026; Phase 3 snapshot `7e911a7b1`)                             |
+| Working tree                                                                                      | Clean apart from the five untracked local `v0.1.0` release artifacts, left untouched                                                     |
+| `Lint` run [50209527764](https://github.com/rakamhndra/sphinx/actions/runs/50209527764)           | success — `lint`, `rust (ubuntu-latest)`, `rust (windows-latest)`, `js-windows`                                                          |
+| `Text Integrity` run [50209527766](https://github.com/rakamhndra/sphinx/actions/runs/50209527766) | success                                                                                                                                  |
+| `Tauri Release` run [45978830327](https://github.com/rakamhndra/sphinx/actions/runs/45978830327)  | failure at `Build the bundle`; `Draft the release` and `Publish the release` skipped (historical: the only release run, on tag `v0.1.0`) |
+| Release run failure annotation                                                                    | `Command "yarn tauri build" failed with exit code 1`                                                                                     |
+| Release run commit                                                                                | `e4239c55` (tag `v0.1.0`); predates the signing preflight                                                                                |
+| Lockfiles tracked                                                                                 | `yarn.lock` and `src-tauri/Cargo.lock` both tracked                                                                                      |
+| CI Node pin                                                                                       | `22.21.0` (exists; LTS _Jod_, released 2025-10-20)                                                                                       |
 
 ### 2.2 Updater key
 
@@ -100,7 +103,7 @@ printed.
 
 ### 2.3 `v0.1.0` release integrity
 
-Assets (from the GitHub API): `latest.json` (723 B), `SHA256SUMS` (180 B),
+Assets (from the GitHub API): `latest.json` (720 B), `SHA256SUMS` (180 B),
 `sphinx-launcher_0.1.0_x64-setup.exe` (63,244,484 B) and its `.sig` (448 B).
 
 | Check                           | Result                                                                                                            |
@@ -250,19 +253,19 @@ The repository secret was confirmed absent **before** Run B was triggered, so th
 only possible key source during the run was the `release-signing` environment
 secret. `tauri-signing-smoke.yml` was dispatched on `sphinx/main` at `7e911a7b1`.
 
-| Field                      | Value                                                                                                             |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Run ID / URL               | `46140835609` — <https://github.com/rakamhndra/sphinx/actions/runs/46140835609>                                   |
-| Commit SHA                 | `7e911a7b174179930c388970cc73407a79765936`                                                                        |
-| **Gate behaviour**         | Deployment `8128805177`: `waiting` 11:38:35Z → `queued` 12:16:45Z → `in_progress` 12:16:48Z → `success` 12:32:23Z |
-| **Time awaiting approval** | **~38 minutes** (11:38:35Z → 12:16:45Z), with `pending_deployments` reporting the run and the job in `waiting`    |
-| Result / duration          | `success` / 53m52s wall-clock (includes the 38-minute approval wait)                                              |
-| Runner / Node / Rust       | `windows-latest`; Node `v22.21.0`; Rust `stable`                                                                  |
-| Installer                  | `sphinx-launcher_0.1.0_x64-setup.exe`, **61,811,503** bytes                                                       |
-| Installer SHA-256          | `e00e6fe6d9539d628d605c524bce65d3a5cd092ae7332a8bb279a2ed7e2e0802`                                                |
-| Artifact                   | `signing-smoke-evidence` — exactly five files, 61,813,288 bytes, expires 2026-12-01                               |
-| Signature                  | `signature_ok: true`, `global_signature_ok: true`, `algorithm: blake2b512-prehashed`, `ok: true`                  |
-| Key ID                     | `96C5E41CD0651543` (unchanged)                                                                                    |
+| Field                      | Value                                                                                                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run ID / URL               | `46140835609` — <https://github.com/rakamhndra/sphinx/actions/runs/46140835609>                                                                                  |
+| Commit SHA                 | `7e911a7b174179930c388970cc73407a79765936`                                                                                                                       |
+| **Gate behaviour**         | Deployment `8128805177`: `waiting` 11:38:35Z → `queued` 12:16:45Z → `in_progress` 12:16:48Z → `success` 12:32:23Z                                                |
+| **Time awaiting approval** | **~38 minutes** (11:38:35Z → 12:16:45Z), with `pending_deployments` reporting the run and the job in `waiting`                                                   |
+| Result / duration          | `success` / 53m52s wall-clock (includes the 38-minute approval wait)                                                                                             |
+| Runner / Node / Rust       | `windows-latest`; Node `v22.21.0`; Rust `stable`                                                                                                                 |
+| Installer                  | `sphinx-launcher_0.1.0_x64-setup.exe`, **61,811,503** bytes                                                                                                      |
+| Installer SHA-256          | `e00e6fe6d9539d628d605c524bce65d3a5cd092ae7332a8bb279a2ed7e2e0802`                                                                                               |
+| Artifact                   | `signing-smoke-evidence` — exactly five files, 61,813,288 bytes, expires 2026-12-01 (expired; Run #3 artifact `17194221076` expires `2026-12-21T04:09:13Z`, §10) |
+| Signature                  | `signature_ok: true`, `global_signature_ok: true`, `algorithm: blake2b512-prehashed`, `ok: true`                                                                 |
+| Key ID                     | `96C5E41CD0651543` (unchanged)                                                                                                                                   |
 
 Unlike Run A, Run B **did not execute any step before approval**: the job stayed
 `waiting`, then the whole 18-step pipeline ran only after the deployment moved to
@@ -418,13 +421,13 @@ exercised through `scripts/*.test.mjs` (run by `yarn test` on Linux and by the
 
 ### Low
 
-| #   | Finding                                                             | Note                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| --- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| L1  | `SHA256SUMS` covers the installer and `latest.json`, not the `.sig` | `.sig` is content-addressed by `latest.json`; optional                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| L2  | `latest.json` `pub_date` uses runner wall-clock                     | Informational only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| L3  | Installer `CompanyName` is empty                                    | `publisher` is set in config; cosmetic                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| L4  | `webviewInstallMode: downloadBootstrapper` needs internet           | Offline clean-machine install fails; expected for NSIS                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| L5  | `sphinx/main` is **not** protected in effect (verified)             | No classic branch protection. Two repository rulesets exist (`Protect sphinx/main` for branches, `Protect release tags` for `v*` tags) but both are **disabled**, so nothing blocks force-pushes or deletions yet; the per-job `github.ref` guards and the environment's _custom_ branch policy both assume a trusted ref. Recommended: fix the ruleset ref conditions (they repeat the prefix, e.g. `refs/heads/refs/heads/sphinx/main`) and enable them (require a pull request, require the `Lint` / `Text Integrity` / `rust` checks, block force pushes, block deletion, optionally require linear history) |
+| #   | Finding                                                                     | Note                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L1  | `SHA256SUMS` covers the installer and `latest.json`, not the `.sig`         | `.sig` is content-addressed by `latest.json`; optional                                                                                                                                                                                                                                                                                                                                                                                                     |
+| L2  | `latest.json` `pub_date` uses runner wall-clock                             | Informational only                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| L3  | Installer `CompanyName` is empty                                            | `publisher` is set in config; cosmetic                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| L4  | `webviewInstallMode: downloadBootstrapper` needs internet                   | Offline clean-machine install fails; expected for NSIS                                                                                                                                                                                                                                                                                                                                                                                                     |
+| L5  | ~~`sphinx/main` is **not** protected in effect~~ **Resolved (18 Dec 2026)** | Repository ruleset `29865441` is **active** on `refs/heads/sphinx/main` with deletion, non-fast-forward, required linear history, pull request and required checks (`lint`, `rust (ubuntu-latest)`, `rust (windows-latest)`, `js-windows`, `text-integrity`); ruleset `29865537` is **active** on `refs/tags/v*` with deletion and non-fast-forward. Both have `bypass_actors: []` (`current_user_can_bypass: never`) and correct ref conditions. See §10. |
 
 ---
 
@@ -514,14 +517,17 @@ Before the next public release, in order:
 6. Run the `docs/release.md` §8 clean-machine plan on Windows 10 and 11.
 7. Publish a second release and run the `0.1.0 → next` update end to end. This
    closes issue #2.
-8. Protect `sphinx/main` (no force-push, no deletion, require PRs/CI). It is
-   currently **unprotected in effect** — no classic branch protection, and the
-   two repository rulesets drafted for `sphinx/main` and `v*` are disabled (L5).
+8. ✅ **Done (18 December 2026).** Protect `sphinx/main`: active branch
+   ruleset `29865441` (pull request, required linear history, required checks
+   `lint` / `rust (ubuntu-latest)` / `rust (windows-latest)` / `js-windows` /
+   `text-integrity`, no force-push, no deletion, no bypass actors) and active
+   tag ruleset `29865537` for `v*` (no deletion, no non-fast-forward). See §10.
 
-Protected, environment-only signing is **proven** (steps 1, 3, 4). What remains
-is release and product validation (steps 5–7) plus branch protection (step 8).
-Until those are done the pipeline is **not a validated release candidate**,
-regardless of how green the signing smoke is.
+Protected, environment-only signing is **proven** (steps 1, 3, 4) and branch
+protection is active (step 8). What remains is release and product validation
+(steps 5–7): one authorized CI-published release, the clean-machine install and
+the updater end to end. Until step 5 is done the pipeline is **not a validated
+release candidate**, regardless of how green the signing smoke is.
 
 ---
 
@@ -533,14 +539,14 @@ gates are **BLOCKED** for lack of a disposable Windows machine.
 
 ### 8.1 Re-verified live (not inherited from Phase 3)
 
-| Check                                  | Result                                                                                                                                                |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `release-signing` protection           | `required_reviewers` (`rakamhndra`, rule `74346483`, `prevent_self_review: false`) **plus** `branch_policy`; `can_admins_bypass: false` (18 Dec 2026) |
-| Environment secret scope               | only `TAURI_SIGNING_PRIVATE_KEY` (created 10:26:21Z); repository secrets are only `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`                         |
-| Smoke Run B                            | run `46140835609` `success`, deployment `8128805177` went `waiting` 11:38:35Z → `queued` 12:16:45Z → `success` 12:32:23Z                              |
-| `sphinx/main` protection               | **none in effect** — 404 "Branch not protected"; rulesets `Protect sphinx/main` and `Protect release tags` exist but are **disabled** (18 Dec 2026)   |
-| `releases/latest/download/latest.json` | resolves to `v0.1.0`, version `0.1.0`, valid manifest                                                                                                 |
-| Published `v0.1.0` installer           | 63,244,484 B, SHA-256 `380b4706…b751`, matches `SHA256SUMS`, signature `ok`, key ID `96C5E41CD0651543`, bundles `node.exe` v24.22.1                   |
+| Check                                  | Result                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `release-signing` protection           | `required_reviewers` (`rakamhndra`, rule `74346483`, `prevent_self_review: false`) **plus** `branch_policy`; `can_admins_bypass: false` (18 Dec 2026)                                                                                                                                                                                                                     |
+| Environment secret scope               | only `TAURI_SIGNING_PRIVATE_KEY` (created 10:26:21Z); repository secrets are only `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`                                                                                                                                                                                                                                             |
+| Smoke Run B                            | run `46140835609` `success`, deployment `8128805177` went `waiting` 11:38:35Z → `queued` 12:16:45Z → `success` 12:32:23Z                                                                                                                                                                                                                                                  |
+| `sphinx/main` protection               | **Active** — ruleset `29865441` on `refs/heads/sphinx/main`: deletion, non-fast-forward, required linear history, pull request, required checks `lint` / `rust (ubuntu-latest)` / `rust (windows-latest)` / `js-windows` / `text-integrity`, `bypass_actors: []`; tag ruleset `29865537` on `refs/tags/v*`: deletion, non-fast-forward, `bypass_actors: []` (18 Dec 2026) |
+| `releases/latest/download/latest.json` | resolves to `v0.1.0`, version `0.1.0`, valid manifest                                                                                                                                                                                                                                                                                                                     |
+| Published `v0.1.0` installer           | 63,244,484 B, SHA-256 `380b4706…b751`, matches `SHA256SUMS`, signature `ok`, key ID `96C5E41CD0651543`, bundles `node.exe` v24.22.1                                                                                                                                                                                                                                       |
 
 ### 8.2 Pipeline audit results
 
@@ -659,15 +665,44 @@ touched and the candidate is not publishable (no CI signing in this phase).
 
 ### 9.6 Phase 4.1 classifications
 
-| Classification               | Status                                         |
-| ---------------------------- | ---------------------------------------------- |
-| STAGING INFRASTRUCTURE READY | **Yes**                                        |
-| UPDATER VALIDATION VERIFIED  | **Yes** (harness + verifier level)             |
-| DATA PRESERVATION VERIFIED   | **No** — STATICALLY VERIFIED only              |
-| CLEAN INSTALL VERIFIED       | **No** — BLOCKED                               |
-| PRODUCTION RELEASE READY     | **No** — B2/B3/B4 and branch protection remain |
+| Classification               | Status                                                                |
+| ---------------------------- | --------------------------------------------------------------------- |
+| STAGING INFRASTRUCTURE READY | **Yes**                                                               |
+| UPDATER VALIDATION VERIFIED  | **Yes** (harness + verifier level)                                    |
+| DATA PRESERVATION VERIFIED   | **No** — STATICALLY VERIFIED only                                     |
+| CLEAN INSTALL VERIFIED       | **No** — BLOCKED                                                      |
+| PRODUCTION RELEASE READY     | **No** — B2/B3/B4 remain (branch protection active since 18 Dec 2026) |
 
 Blockers B2 (no published CI release), B3 (clean-machine install) and B4
 (`0.1.0 → next` E2E) are unchanged. The staging work removes the _channel_
 excuse; the disposable machine and the authorized signed release remain
 owner-gated.
+
+---
+
+## 10. Phase 5 — live re-verification (18 December 2026)
+
+Read-only re-check of the live GitHub state against this document and the
+`v0.1.1` release path. Secret names only; no secret value was requested, read or
+printed.
+
+| Check                     | Result                                                                                                                                                                                                                                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Repository / HEAD         | `rakamhndra/sphinx`, default branch `sphinx/main` @ `a81c1ad936363fb6794bf2ee777c2de336f117e1`                                                                                                                                                                                                                                 |
+| Branch ruleset            | `29865441` **active**, `refs/heads/sphinx/main`: deletion, non-fast-forward, required linear history, pull request (0 required approvals, merge/squash/rebase), required checks `lint`, `rust (ubuntu-latest)`, `rust (windows-latest)`, `js-windows`, `text-integrity`; `bypass_actors: []`, `current_user_can_bypass: never` |
+| Tag ruleset               | `29865537` **active**, `refs/tags/v*`: deletion, non-fast-forward; `bypass_actors: []`, `current_user_can_bypass: never`                                                                                                                                                                                                       |
+| `release-signing`         | `can_admins_bypass: false`; protection rules `branch_policy` + `required_reviewers` (`rakamhndra`, `prevent_self_review: false`); custom branch/tag policy `sphinx/main` + `v*`; updated `2026-12-18T01:25:09Z`                                                                                                                |
+| Secret names (env)        | `release-signing`: `TAURI_SIGNING_PRIVATE_KEY` only                                                                                                                                                                                                                                                                            |
+| Secret names (repo)       | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` only; no repository-level `TAURI_SIGNING_PRIVATE_KEY` and no `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`                                                                                                                                                                                   |
+| Latest `Lint` run         | `50209527764` success (6m48s) on `a81c1ad93`                                                                                                                                                                                                                                                                                   |
+| Latest `Text Integrity`   | `50209527766` success (13s) on `a81c1ad93`                                                                                                                                                                                                                                                                                     |
+| Latest signing smoke      | Run #3 `50218397679` success (33m54s) on `a81c1ad93`; artifact `signing-smoke-evidence` id `17194221076`, not expired, expires `2026-12-21T04:09:13Z`. Earlier Run B artifact expired `2026-12-01`                                                                                                                             |
+| Latest release (`v0.1.0`) | not draft, not prerelease; `latest.json` 720 B (SHA-256 `535afd4c34960b876dd4dda410906b8c66fc9f3f4fdc5aabc419a86d4ee08ea4`), `SHA256SUMS` 180 B, installer 63,244,484 B, `.sig` 448 B; live `latest.json` reports version `0.1.0`                                                                                              |
+| Issues                    | `#2` (updater E2E) and `#5` (release workflow) open; `#1`, `#3`, `#4` closed                                                                                                                                                                                                                                                   |
+| Unchanged blockers        | **B2** no CI-built, CI-published signed release yet; **B3** clean-machine install **BLOCKED**; **B4** `0.1.0 → next` updater E2E **BLOCKED**                                                                                                                                                                                   |
+| Deferred past `v0.1.1`    | M3 (source map in bundle), M4 (`stage-sidecar-deps.mjs` allowlist), M6 (remaining action pins / Rust toolchain pin), M7 (`actionlint`)                                                                                                                                                                                         |
+
+The tag ruleset forbids deletion and non-fast-forward with no bypass actors, so
+`v0.1.1` must be created on the merged `sphinx/main` commit; it cannot be moved
+or deleted afterwards. B2 closes only when a tag-triggered `Tauri Release` run
+publishes and the published `.sig`, `latest.json` and `SHA256SUMS` verify.

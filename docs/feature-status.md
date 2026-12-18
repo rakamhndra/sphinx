@@ -2,7 +2,8 @@
 
 Inventory of what Sphinx Launcher ships today, what is in the tree but not
 finished, and what is not built at all. Based on the v0.1.0 build
-(commit `e4239c55c`) and the migration log.
+(commit `e4239c55c`) and the migration log; the current `sphinx/main` is
+`a81c1ad93` (18 December 2026).
 
 Three words, used consistently:
 
@@ -116,12 +117,15 @@ this build.
 
 ### 3.5 Release and quality
 
-- CI is green on the repository's default branch: `Lint` run
-  [46124329629](https://github.com/rakamhndra/sphinx/actions/runs/46124329629)
-  on `9d4c16a3` — `lint` (full `yarn test` on Ubuntu), `rust (ubuntu-latest)`,
-  `rust (windows-latest)` and `js-windows` all succeed. Before that run no
-  workflow had ever executed for a push to `sphinx/main`: `lint.yml` and
-  `text-integrity.yml` only matched `main`, which does not exist in this repo.
+- CI is green on the repository's default branch (`sphinx/main`,
+  `a81c1ad93`): `Lint` run
+  [50209527764](https://github.com/rakamhndra/sphinx/actions/runs/50209527764)
+  (`lint` full `yarn test` on Ubuntu, `rust (ubuntu-latest)`,
+  `rust (windows-latest)`, `js-windows`) and `Text Integrity` run
+  [50209527766](https://github.com/rakamhndra/sphinx/actions/runs/50209527766)
+  both succeed. Earlier, no workflow had ever executed for a push to
+  `sphinx/main`: `lint.yml` and `text-integrity.yml` only matched `main`, which
+  does not exist in this repo.
 - The release workflow has never completed. The release is designed to use only
   `TAURI_SIGNING_PRIVATE_KEY`, and the key is passwordless, so
   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is intentionally unset (issue #5). The
@@ -138,16 +142,22 @@ this build.
   (`.github/workflows/tauri-signing-smoke.yml`) and a verifier
   (`scripts/verify-updater-signature.mjs`) exist. The verifier reproduces the
   updater's checks and passes against the published `v0.1.0` installer and both
-  CI-signed installers. The workflow **has now run twice**: Smoke Run A built and
-  signed without pausing, and Smoke Run B stayed `waiting` ~38 minutes for the
-  owner's approval before signing. Both verified `ok: true` with key ID
-  `96C5E41CD0651543`. "GitHub Actions can sign" is proven.
+  CI-signed installers. The workflow **has now run three times**: Smoke Run A
+  built and signed without pausing, Smoke Run B stayed `waiting` ~38 minutes for
+  the owner's approval before signing, and Smoke Run #3
+  ([50218397679](https://github.com/rakamhndra/sphinx/actions/runs/50218397679))
+  succeeded on `a81c1ad93` on 18 December 2026 (evidence artifact `17194221076`
+  expires `2026-12-21T04:09:13Z`). "GitHub Actions can sign" is proven.
 - Both signing jobs run in the `release-signing` GitHub Environment. The
   environment has deployment branches/tags `sphinx/main` and `v*` **and a
   required reviewer** (`rakamhndra`, `prevent_self_review: false`), and Smoke
   Run B proved the gate engages. The repository-level secret is gone, so the
-  environment secret is the proven key source. Still open: `can_admins_bypass` is
-  `true` and `sphinx/main` has no branch protection (`docs/release.md` §§11–12).
+  environment secret is the proven key source. `can_admins_bypass` is `false`,
+  and `sphinx/main` is protected by active ruleset `29865441` (pull request,
+  required linear history, required checks `lint` / `rust (ubuntu-latest)` /
+  `rust (windows-latest)` / `js-windows` / `text-integrity`, no force-push, no
+  deletion, no bypass actors); `v*` tags are protected by active ruleset
+  `29865537` (`docs/release.md` §§11–12).
 - The release action was migrated from the end-of-life
   `softprops/action-gh-release@v2` (Node 20, no longer maintained) to `@v3`
   (Node 24). The inputs and draft/finalize code paths used here are unchanged,
@@ -229,16 +239,16 @@ this build.
 
 ## 5. Numbers
 
-| Item                                  | Count                       |
-| ------------------------------------- | --------------------------- |
-| Feature flags off                     | 5, covering 83 IPC channels |
-| Rust tests                            | 39 pass                     |
-| Sidecar tests (`yarn test:crash`)     | 34 pass                     |
-| Torrent process tests                 | 4 pass                      |
-| Google Drive tests                    | 43 pass                     |
-| Windows test failures (environmental) | 21                          |
-| Open issues                           | #1 to #5                    |
-| Releases                              | 1 (`v0.1.0`, 4 assets)      |
+| Item                                  | Count                                |
+| ------------------------------------- | ------------------------------------ |
+| Feature flags off                     | 5, covering 83 IPC channels          |
+| Rust tests                            | 39 pass                              |
+| Sidecar tests (`yarn test:crash`)     | 34 pass                              |
+| Torrent process tests                 | 4 pass                               |
+| Google Drive tests                    | 43 pass                              |
+| Windows test failures (environmental) | 21                                   |
+| Open issues                           | 2 open (#2, #5); closed (#1, #3, #4) |
+| Releases                              | 1 (`v0.1.0`, 4 assets)               |
 
 ## Keeping this current
 

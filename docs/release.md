@@ -66,11 +66,11 @@ These are different claims and must not be collapsed into "signing works":
 
 ```sh
 # 1. Make sure the three version sources agree with the tag you are about to push.
-yarn release:check-version v0.1.0
+yarn release:check-version v0.1.1
 
 # 2. Push the tag. The workflow does the rest.
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
 `.github/workflows/tauri-release.yml` runs on `v*` tags only and has three jobs:
@@ -590,6 +590,16 @@ Because no repository-level secret existed when Run B started, the successful
 signature can only have come from the environment secret. Both claims are now
 proven, and the key ID is unchanged.
 
+### The third run (Smoke Run #3)
+
+[Run 50218397679](https://github.com/rakamhndra/sphinx/actions/runs/50218397679)
+was dispatched on `sphinx/main` at `a81c1ad93` on 18 December 2026 and completed
+successfully in 33m54s. Its `signing-smoke-evidence` artifact is id `17194221076`
+and expires `2026-12-21T04:09:13Z`; the earlier Run B artifact expired
+`2026-12-01`. The run confirms the environment gate and signing still work after
+the release-readiness documentation updates; it is still a non-publishing smoke
+run, not a release.
+
 ### How to read a failure
 
 | Where it fails                                      | What it means                                                                                                                                 |
@@ -638,20 +648,31 @@ An environment is an approval gate: the job is created, then it pauses at
 checkout, install, build or signing — runs before that approval. It is the one
 place where a human confirms "yes, sign with this key now".
 
-### Current state (28 November 2026, after Phase 3.1)
+### Current state (verified 18 December 2026)
 
-`release-signing` **exists** (created 10:23Z) with deployment branches/tags
-`sphinx/main` and `v*`, a **required reviewer** (`rakamhndra`, rule id
-`74346483`, `prevent_self_review: false`, `wait_timer: 0`), and the
-`TAURI_SIGNING_PRIVATE_KEY` environment secret (created 10:26Z). The
-repository-level secret of the same name has been **deleted**.
+`release-signing` **exists** (created `2026-11-28T10:23:59Z`, updated
+`2026-12-18T01:25:09Z`) with deployment branches/tags `sphinx/main` and `v*`, a
+**required reviewer** (`rakamhndra`, rule id `74346483`,
+`prevent_self_review: false`, `wait_timer: 0`), and the
+`TAURI_SIGNING_PRIVATE_KEY` environment secret (created `2026-11-28T10:26:21Z`).
+The repository-level secret of the same name has been **deleted**; the only
+repository secrets are `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is absent by design.
 
 The gate is proven: Smoke Run B (`46140835609`) sat in `waiting` for ~38 minutes
 before the owner approved it, and it signed with the environment secret alone
-(§11). Live check (18 December 2026): `can_admins_bypass` is `false`
-(administrator bypass disabled). Note that `sphinx/main` itself is still
-unprotected in effect — the repository rulesets drafted for it and for `v*` tags
-are disabled — so a reviewer must read workflow diffs before approving.
+(§11); Smoke Run #3 (`50218397679`) passed again on `a81c1ad93`. Live check:
+`can_admins_bypass` is `false` (administrator bypass disabled).
+
+`sphinx/main` is protected in effect by active repository ruleset `29865441` on
+`refs/heads/sphinx/main`: pull request required, required linear history,
+deletion and non-fast-forward blocked, and required status checks `lint`,
+`rust (ubuntu-latest)`, `rust (windows-latest)`, `js-windows` and
+`text-integrity`. Tags matching `v*` are protected by active ruleset `29865537`
+(deletion and non-fast-forward blocked). Both rulesets have
+`bypass_actors: []` (`current_user_can_bypass: never`), so a reviewer must still
+read workflow diffs before approving, and a `v*` tag cannot be deleted or moved
+once pushed — create it on the merged commit.
 
 ### Why the environment must exist before the workflow is pushed
 
