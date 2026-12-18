@@ -187,7 +187,7 @@ project does not really have.
 
 `docs/release.md` is not the place to store either the key or any password. The
 private key generated for this project is at
-`C:\Users\<you>\.sphinx-updater\sphinx-updater.key` — outside the repository on
+`%USERPROFILE%\.sphinx-updater\sphinx-updater.key` — outside the repository on
 purpose, and `.gitignore` never sees it.
 
 ### Rotating the updater key
@@ -648,9 +648,10 @@ repository-level secret of the same name has been **deleted**.
 
 The gate is proven: Smoke Run B (`46140835609`) sat in `waiting` for ~38 minutes
 before the owner approved it, and it signed with the environment secret alone
-(§11). `can_admins_bypass` is still `true`; disabling it is recommended but not
-required while the owner is the sole reviewer. Note that `sphinx/main` itself is
-still unprotected, so a reviewer must read workflow diffs before approving.
+(§11). Live check (18 December 2026): `can_admins_bypass` is `false`
+(administrator bypass disabled). Note that `sphinx/main` itself is still
+unprotected in effect — the repository rulesets drafted for it and for `v*` tags
+are disabled — so a reviewer must read workflow diffs before approving.
 
 ### Why the environment must exist before the workflow is pushed
 

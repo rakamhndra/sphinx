@@ -11,7 +11,8 @@ Upstream is a reference and a source of individual fixes, not a branch to pull.
 ## What is inherited
 
 - **Code.** The baseline was cloned with full history, so every file carries its
-  upstream provenance in `git log`. Apache-2.0, as upstream.
+  upstream provenance in `git log`. Upstream Hydra is MIT
+  (`LICENSES/MIT-hydra.txt`); Sphinx's own code is Apache-2.0 (`LICENSE`).
 - **Licence and notices.** `LICENSE`, `NOTICE`, `LICENSES/`, and
   `native/torrent-bridge/prebuilt/*/THIRD_PARTY_NOTICES.txt` are kept verbatim.
   Any file copied from upstream keeps its copyright header.
