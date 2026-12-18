@@ -21,7 +21,7 @@
 
 ## Alpha 0.1
 
-The [v0.1.0 release](https://github.com/rakamhndra/sphinx/releases/tag/v0.1.0) is the first public build. It runs on Windows x64 and covers the core loop: browse the catalogue, open a game page, add it to your library, and download it. Expect rough edges, and read [Limitations in v1](#limitations-in-v1) before you install.
+The [v0.1.1 release](https://github.com/rakamhndra/sphinx/releases/tag/v0.1.1) is the current public build. It runs on Windows x64 and covers the core loop: browse the catalogue, open a game page, add it to your library, and download it. Expect rough edges, and read [Limitations in v1](#limitations-in-v1) before you install.
 
 ## About the project
 
@@ -31,7 +31,7 @@ It started as a fork of Hydra Launcher. The interface and the download logic com
 
 ## Install
 
-Download `sphinx-launcher_0.1.0_x64-setup.exe` from [Releases](https://github.com/rakamhndra/sphinx/releases/latest) and run it. The installer is per-user and needs no administrator rights.
+Download `sphinx-launcher_0.1.1_x64-setup.exe` from [Releases](https://github.com/rakamhndra/sphinx/releases/latest) and run it. The installer is per-user and needs no administrator rights.
 
 The installer is not Authenticode signed. On first run Windows SmartScreen shows "Windows protected your PC"; choose **More info**, then **Run anyway**. That warning is expected for an unsigned publisher, not a sign of damage. See [Windows SmartScreen and code signing](#windows-smartscreen-and-code-signing) if you want to know what signing would change.
 
@@ -63,7 +63,7 @@ The app updates itself from GitHub Releases. An alpha can break between builds, 
 
 ## Status
 
-What was exercised on Windows 11 with the v0.1.0 build: boot, Home, Catalogue, game pages, add and remove from the library, empty library and downloads states, Settings, and Big Picture in a second window. Torrent downloads have automated tests but no clean-machine run yet. Cloud saves could not be exercised because this build has no OAuth client. Linux has no build in this alpha.
+What was exercised on Windows 11 with the v0.1.1 build: boot, Home, Catalogue, game pages, add and remove from the library, empty library and downloads states, Settings, and Big Picture in a second window. Torrent downloads have automated tests but no clean-machine run yet. Cloud saves could not be exercised because this build has no OAuth client. Linux has no build in this alpha.
 
 The full inventory, including the parts that are in the tree but unfinished and the parts that are not built at all, is in [`docs/feature-status.md`](./docs/feature-status.md). The short version:
 
@@ -108,7 +108,7 @@ This stages the Node runtime that Tauri bundles as `externalBin`, checks that `h
 
 ### Releasing
 
-Releases come from tags: `git tag v0.1.0 && git push origin v0.1.0`. The `Tauri Release` workflow builds the installer, creates a draft release with `latest.json` and `SHA256SUMS`, then publishes it. The workflow needs the updater key and the OAuth credentials as repository secrets. Until those exist, build and upload the installer from your machine.
+Releases come from tags: `git tag v0.1.1 && git push origin v0.1.1`. The `Tauri Release` workflow runs automatically on `v*` tags: it builds the installer, creates a draft release with `latest.json` and `SHA256SUMS`, then publishes it. `TAURI_SIGNING_PRIVATE_KEY` is scoped to the `release-signing` environment, which requires a reviewer and has `can_admins_bypass: false`; the repository secrets are `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 
 ## Limitations in v1
 
